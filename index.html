@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mini-canvas</title>
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Icon sprite: one definition, reused with <use> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+      <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9.5" r="1.5"/></symbol>
+      <symbol id="i-shapes" viewBox="0 0 24 24"><rect x="3" y="3" width="9" height="9" rx="1.5"/><circle cx="16.5" cy="16.5" r="4.5"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+      <symbol id="i-front" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" stroke="none"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M20 8v10a2 2 0 0 1-2 2H8" /></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
+      <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M5.5 18h13"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 6h16M10 12h10M7 18h13"/></symbol>
+      <symbol id="i-opacity" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      mini-canvas
+    </div>
+
+    <div class="history" role="toolbar" aria-label="Historial">
+      <button type="button" class="icon-btn" id="btn-undo" aria-label="Deshacer" title="Deshacer (Ctrl+Z)"><svg><use href="#i-undo"/></svg></button>
+      <button type="button" class="icon-btn" id="btn-redo" aria-label="Rehacer" title="Rehacer (Ctrl+Y)"><svg><use href="#i-redo"/></svg></button>
+    </div>
+
+    <p class="doc-title"><strong id="doc-name">Diseño sin título</strong> <span id="doc-size">1080 × 1080 px</span> <span class="save-status" id="save-status" data-state="saved" aria-live="polite">Guardado</span></p>
+
+    <button type="button" class="new-btn" id="btn-new"><svg><use href="#i-plus"/></svg> Nuevo diseño</button>
+
+    <details class="lab export" id="export">
+      <summary><svg><use href="#i-download"/></svg> Descargar</summary>
+      <div class="lab-body export-body">
+        <label class="field">
+          Tamaño de PNG y JPG
+          <select id="export-scale">
+            <option value="1">1080 × 1080 px</option>
+            <option value="2" selected>2160 × 2160 px (2×)</option>
+          </select>
+        </label>
+        <div class="export-list">
+          <button type="button" data-export="png"><strong>PNG</strong><span>Imagen de máxima calidad</span></button>
+          <button type="button" data-export="jpg"><strong>JPG</strong><span>Imagen más liviana</span></button>
+          <button type="button" data-export="pdf"><strong>PDF</strong><span>Una página, igual que la imagen</span></button>
+          <button type="button" data-export="print"><strong>PDF para imprimir</strong><span>Texto nítido y seleccionable. Elige "Guardar como PDF" en el diálogo</span></button>
+        </div>
+      </div>
+    </details>
+
+    <details class="lab">
+      <summary><svg><use href="#i-flask"/></svg> Laboratorio</summary>
+      <div class="lab-body">
+        <p class="lab-intro">Herramientas para medir el rendimiento del editor.</p>
+        <label class="field">
+          Modo de arrastre
+          <select id="mode">
+            <option value="optimized">Optimizado</option>
+            <option value="naive">Ingenuo</option>
+          </select>
+        </label>
+        <div class="lab-row">
+          <label class="field">
+            Cantidad
+            <input type="number" id="stress-n" value="500" min="1" max="5000" step="100">
+          </label>
+          <button id="btn-add-many" type="button" class="btn">Agregar elementos</button>
+        </div>
+        <div class="stats">
+          <p class="stat" id="stress-stats">Agrega muchos elementos y arrastra para comparar.</p>
+          <p class="stat" id="drag-stats">Arrastra un elemento para medir.</p>
+          <p class="stat" id="status">Nodos actualizados: 0</p>
+        </div>
+        <button id="btn-reset" type="button" class="btn btn-quiet">Empezar de cero</button>
+      </div>
+    </details>
+  </header>
+
+  <nav class="rail" aria-label="Paneles">
+    <button type="button" class="rail-btn" data-tab="text" aria-pressed="true"><svg><use href="#i-text"/></svg>Texto</button>
+    <button type="button" class="rail-btn" data-tab="images" aria-pressed="false"><svg><use href="#i-image"/></svg>Imágenes</button>
+    <button type="button" class="rail-btn" data-tab="shapes" aria-pressed="false"><svg><use href="#i-shapes"/></svg>Formas</button>
+    <button type="button" class="rail-btn" data-tab="layers" aria-pressed="false"><svg><use href="#i-layers"/></svg>Capas</button>
+  </nav>
+
+  <aside class="panel" id="panel">
+    <section data-panel="text">
+      <h2>Texto</h2>
+      <p class="hint">Haz clic para añadirlo al centro. Doble clic en un texto para escribir.</p>
+      <button type="button" class="preset preset-title" data-add="title">Añadir un título</button>
+      <button type="button" class="preset preset-subtitle" data-add="subtitle">Añadir un subtítulo</button>
+      <button type="button" class="preset preset-body" data-add="body">Añadir un párrafo de texto</button>
+    </section>
+
+    <section data-panel="images" hidden>
+      <h2>Imágenes</h2>
+      <label class="upload">
+        <input type="file" id="file" accept="image/*" multiple>
+        <svg><use href="#i-upload"/></svg>
+        Subir desde tu equipo
+      </label>
+      <p class="hint">Las imágenes se quedan en tu navegador; no se suben a ningún servidor.</p>
+      <h3>Muestras</h3>
+      <div class="thumbs">
+        <button type="button" data-sample="assets/mountains.svg"><img src="assets/mountains.svg" alt="Montañas"></button>
+        <button type="button" data-sample="assets/sun.svg"><img src="assets/sun.svg" alt="Sol"></button>
+      </div>
+    </section>
+
+    <section data-panel="shapes" hidden>
+      <h2>Formas</h2>
+      <div class="shapes">
+        <button type="button" data-shape="square" aria-label="Cuadrado"><span class="sw sw-square"></span></button>
+        <button type="button" data-shape="rounded" aria-label="Cuadrado redondeado"><span class="sw sw-rounded"></span></button>
+        <button type="button" data-shape="circle" aria-label="Círculo"><span class="sw sw-circle"></span></button>
+      </div>
+      <h3>Color de la próxima forma</h3>
+      <div class="colors" id="colors"></div>
+    </section>
+
+    <section data-panel="layers" hidden>
+      <h2>Capas</h2>
+      <p class="hint">Lo que está arriba en la lista queda encima en el diseño.</p>
+      <ol class="layers" id="layers"></ol>
+    </section>
+  </aside>
+
+  <main class="workspace" id="workspace">
+    <!-- Floating properties bar: changes with what's selected -->
+    <div class="props" id="props" role="toolbar" aria-label="Propiedades" hidden>
+      <div class="props-group" data-for="text">
+        <select id="p-font" aria-label="Fuente" title="Fuente">
+        </select>
+        <div class="stepper" title="Tamaño de fuente">
+          <button type="button" id="p-size-down" aria-label="Reducir tamaño">−</button>
+          <input type="number" id="p-size" min="8" max="400" aria-label="Tamaño de fuente">
+          <button type="button" id="p-size-up" aria-label="Aumentar tamaño">+</button>
+        </div>
+        <label class="swatch" title="Color del texto"><input type="color" id="p-color" aria-label="Color del texto"><span></span></label>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="icon-btn toggle" id="p-bold" aria-pressed="false" aria-label="Negrita" title="Negrita (Ctrl+B)"><b>B</b></button>
+        <button type="button" class="icon-btn toggle" id="p-italic" aria-pressed="false" aria-label="Cursiva" title="Cursiva (Ctrl+I)"><i>I</i></button>
+        <div class="segmented" role="group" aria-label="Alineación">
+          <button type="button" class="icon-btn" data-align="left" aria-pressed="true" aria-label="Alinear a la izquierda"><svg><use href="#i-left"/></svg></button>
+          <button type="button" class="icon-btn" data-align="center" aria-pressed="false" aria-label="Centrar"><svg><use href="#i-center"/></svg></button>
+          <button type="button" class="icon-btn" data-align="right" aria-pressed="false" aria-label="Alinear a la derecha"><svg><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+
+      <div class="props-group" data-for="rect">
+        <label class="swatch" title="Color de relleno"><input type="color" id="p-fill" aria-label="Color de relleno"><span></span></label>
+        <label class="mini-range" title="Redondeo de esquinas">
+          Esquinas
+          <input type="range" id="p-radius" min="0" max="50" step="1" aria-label="Redondeo de esquinas">
+        </label>
+      </div>
+
+      <div class="props-group" data-for="any">
+        <label class="mini-range" title="Transparencia">
+          <svg><use href="#i-opacity"/></svg>
+          <input type="range" id="p-opacity" min="10" max="100" step="1" aria-label="Opacidad">
+          <output id="p-opacity-out">100%</output>
+        </label>
+      </div>
+
+      <span class="sep" aria-hidden="true"></span>
+
+      <!-- Layer actions; disabled when nothing is selected (panels.js) -->
+      <div class="props-group" id="context">
+        <button type="button" class="icon-btn" data-action="forward" aria-label="Subir una capa" title="Subir una capa (Ctrl+])"><svg><use href="#i-up"/></svg></button>
+        <button type="button" class="icon-btn" data-action="backward" aria-label="Bajar una capa" title="Bajar una capa (Ctrl+[)"><svg><use href="#i-down"/></svg></button>
+        <button type="button" class="icon-btn" data-action="front" aria-label="Traer al frente" title="Traer al frente (Ctrl+Shift+])"><svg><use href="#i-front"/></svg></button>
+        <button type="button" class="icon-btn" data-action="back" aria-label="Enviar al fondo" title="Enviar al fondo (Ctrl+Shift+[)"><svg><use href="#i-back"/></svg></button>
+        <button type="button" class="icon-btn" data-action="duplicate" aria-label="Duplicar" title="Duplicar (Ctrl+D)"><svg><use href="#i-copy"/></svg></button>
+        <button type="button" class="icon-btn danger" data-action="delete" aria-label="Borrar" title="Borrar (Supr)"><svg><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
+
+    <!-- page = el diseño. content = elementos, overlay = selección -->
+    <div class="page" id="page">
+      <div class="layer content" id="content"></div>
+      <div class="layer overlay" id="overlay"></div>
+    </div>
+
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" data-zoom="out" aria-label="Alejar" title="Alejar (Ctrl -)">−</button>
+      <output id="zoom-label" aria-live="polite">100%</output>
+      <button type="button" data-zoom="in" aria-label="Acercar" title="Acercar (Ctrl +)">+</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-zoom="fit" title="Ver la página completa (Ctrl 0)">Ajustar</button>
+    </div>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+  <dialog class="new-design" id="new-design" aria-labelledby="nd-title">
+    <form method="dialog" class="nd-body">
+      <header class="nd-head">
+        <h2 id="nd-title">Nuevo diseño</h2>
+        <p>Elige el tamaño. Queda fijo durante la edición, como en Canva.</p>
+      </header>
+      <div class="nd-grid" id="nd-templates"></div>
+      <fieldset class="nd-custom">
+        <legend>Tamaño personalizado</legend>
+        <label class="field">Ancho <input type="number" id="nd-w" min="100" max="5000" value="1080" inputmode="numeric"></label>
+        <span class="nd-x" aria-hidden="true">×</span>
+        <label class="field">Alto <input type="number" id="nd-h" min="100" max="5000" value="1080" inputmode="numeric"></label>
+        <span class="nd-unit">px</span>
+        <button type="button" class="btn" id="nd-custom-go">Crear</button>
+      </fieldset>
+      <p class="nd-error" id="nd-error" role="alert" hidden></p>
+      <p class="nd-note">Tu diseño actual se reemplaza: solo se guarda uno a la vez.</p>
+      <button type="submit" class="nd-close" aria-label="Cerrar">×</button>
+    </form>
+  </dialog>
+</body>
+</html>
