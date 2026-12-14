@@ -1,5 +1,5 @@
 // @ts-check
-import { add, getElements, getPage, restore, setPage } from './state.js';
+import { add, getElements, getPage, restore, setPage, subscribe } from './state.js';
 import { mountRenderer, setRenderMode } from './render.js';
 import { setupInteractions } from './interactions.js';
 import { mountSelection } from './selection.js';
@@ -14,6 +14,7 @@ import { mountClipboard } from './clipboard.js';
 import { PAGE_SIZE } from './doc.js';
 import { mountNewDesign } from './new-design.js';
 import { ensureFont } from './fonts.js';
+import { mountContextMenu } from './context-menu.js';
 
 const workspace = /** @type {HTMLElement} */ (document.getElementById('workspace'));
 const page = /** @type {HTMLElement} */ (document.getElementById('page'));
@@ -30,15 +31,32 @@ setPage(saved?.page ?? { w: PAGE_SIZE, h: PAGE_SIZE });
 applyPageSize();
 mountViewport({ workspace, page, label: /** @type {HTMLElement} */ (document.getElementById('zoom-label')), size: getPage() });
 
-if (saved?.elements.length) {
-  saved.elements.forEach((el, i) => restore(el, i));
-} else {
-  // Overlapping sample: image over image, text over text
-  add({ type: 'rect', x: 0, y: 0, w: PAGE_SIZE, h: PAGE_SIZE, rotation: 0, fill: '#ffffff', locked: true });
-  add({ type: 'image', x: 90, y: 120, w: 620, h: 460, rotation: -4, src: 'assets/mountains.svg' });
-  add({ type: 'image', x: 520, y: 380, w: 440, h: 440, rotation: 8, src: 'assets/sun.svg' });
-  add({ type: 'text', x: 110, y: 700, w: 900, h: 120, rotation: 0, text: 'Hola, mini-canvas', fontSize: 96, fontWeight: 800, color: '#1f2a44' });
-  add({ type: 'text', x: 130, y: 805, w: 700, h: 70, rotation: 0, text: 'texto encima de texto', fontSize: 48, color: '#8b3dff' });
+// A new or empty design starts as a clean page (the sample lives in Laboratorio)
+saved?.elements.forEach((el, i) => restore(el, i));
+// The page color can change (and be undone) at any time
+const paintPage = () => page.style.setProperty('--page-bg', getPage().background ?? '#ffffff');
+paintPage();
+subscribe((_id, kind) => {
+  if (kind === 'page') paintPage();
+});
+
+/**
+ * Overlapping sample: image over image, text over text. Used by the
+ * performance lab and the browser checks; placed relative to the page size.
+ */
+function addSample() {
+  const { w, h } = getPage();
+  const k = Math.min(w, h) / PAGE_SIZE;
+  const ox = (w - PAGE_SIZE * k) / 2;
+  const oy = (h - PAGE_SIZE * k) / 2;
+  /** @param {Omit<import('./state.js').El, 'id'>} el */
+  const put = (el) => add({ ...el, x: ox + el.x * k, y: oy + el.y * k, w: el.w * k, h: el.h * k, ...(el.fontSize ? { fontSize: el.fontSize * k } : {}) });
+  return transaction(() => [
+    put({ type: 'image', x: 90, y: 120, w: 620, h: 460, rotation: -4, src: 'assets/mountains.svg' }),
+    put({ type: 'image', x: 520, y: 380, w: 440, h: 440, rotation: 8, src: 'assets/sun.svg' }),
+    put({ type: 'text', x: 110, y: 700, w: 900, h: 120, rotation: 0, text: 'Hola, mini-canvas', fontSize: 96, fontWeight: 800, color: '#1f2a44' }),
+    put({ type: 'text', x: 130, y: 805, w: 700, h: 70, rotation: 0, text: 'texto encima de texto', fontSize: 48, color: '#8b3dff' }),
+  ]);
 }
 
 // Counter text written once per frame, not once per update
@@ -100,9 +118,15 @@ mountAutosave({
 
 mountClipboard();
 mountNewDesign();
+mountContextMenu({ content, workspace });
 
 mountExport({
   onBusy: (busy) => document.body.classList.toggle('is-exporting', busy),
+});
+
+document.getElementById('btn-sample')?.addEventListener('click', () => {
+  const els = addSample();
+  for (const el of els) if (el.type === 'text') fitTextHeight(el.id);
 });
 
 document.getElementById('btn-reset')?.addEventListener('click', async () => {

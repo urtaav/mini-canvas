@@ -1,5 +1,5 @@
 // @ts-check
-import { getById, subscribe, update } from './state.js';
+import { getById, getPage, setBackground, subscribe, update } from './state.js';
 import { getSelected, isSelected, subscribeSelection } from './selection.js';
 import { begin, end, transaction } from './history.js';
 import { fitTextHeight } from './text-edit.js';
@@ -61,6 +61,7 @@ export function mountProperties() {
   const radius = /** @type {HTMLInputElement} */ ($('p-radius'));
   const opacity = /** @type {HTMLInputElement} */ ($('p-opacity'));
   const opacityOut = /** @type {HTMLOutputElement} */ ($('p-opacity-out'));
+  const bg = /** @type {HTMLInputElement} */ ($('p-bg'));
 
   /**
    * @param {HTMLInputElement} input
@@ -74,10 +75,23 @@ export function mountProperties() {
   // ---- state -> controls ----
   const sync = () => {
     const els = selectedEls();
-    bar.hidden = els.length === 0;
-    if (!els.length) return;
+    // Nothing selected = the page is: its color, like clicking Canva's background
+    const locked = els.some((e) => e.locked);
+    /** @param {string} key "page", "locked", "any" or element types ("rect image") */
+    const fits = (key) => {
+      if (key === 'page') return els.length === 0;
+      if (key === 'locked') return locked;
+      if (!els.length || locked) return false;
+      return key === 'any' || els.every((e) => key.split(' ').includes(e.type));
+    };
+    bar.hidden = false;
+    for (const g of groups) g.hidden = !fits(/** @type {string} */ (g.dataset.for));
+    if (!els.length) {
+      bg.value = getPage().background ?? '#ffffff';
+      paintSwatch(bg);
+      return;
+    }
     const allOf = (/** @type {El['type']} */ t) => els.every((e) => e.type === t);
-    for (const g of groups) g.hidden = g.dataset.for !== 'any' && !allOf(/** @type {El['type']} */ (g.dataset.for));
 
     if (allOf('text')) {
       font.value = commonValue(els, 'font', 'sans') ?? 'sans';
@@ -96,6 +110,8 @@ export function mountProperties() {
       const f = commonValue(els, 'fill', '#cccccc');
       fill.value = f ?? '#cccccc';
       paintSwatch(fill, f === null);
+    }
+    if (els.every((e) => e.type === 'rect' || e.type === 'image')) {
       const r = els[0];
       radius.value = String(Math.round(((r.radius ?? 0) / Math.min(r.w, r.h)) * 100));
     }
@@ -115,9 +131,9 @@ export function mountProperties() {
     });
   };
   subscribeSelection(scheduleSync);
-  subscribe((id) => {
+  subscribe((id, kind) => {
     // O(1): committing a 2000-element move calls this 2000 times
-    if (!frame && isSelected(id)) scheduleSync();
+    if (!frame && (kind === 'page' || isSelected(id))) scheduleSync();
   });
 
   // ---- controls -> state ----
@@ -184,8 +200,19 @@ export function mountProperties() {
   radius.addEventListener('input', () => {
     liveStart();
     // Slider is % of the short side: 50% = circle/pill, whatever the size
-    apply((el) => ({ radius: (Number(radius.value) / 100) * Math.min(el.w, el.h) }), { only: 'rect' });
+    apply((el) => (el.type === 'text' ? {} : { radius: (Number(radius.value) / 100) * Math.min(el.w, el.h) }));
   });
+
+  bg.addEventListener('input', () => {
+    liveStart();
+    paintSwatch(bg);
+    setBackground(bg.value);
+  });
+  bg.addEventListener('change', liveEnd);
+
+  $('p-flip-h').addEventListener('click', () => once(() => apply((el) => ({ flipX: !el.flipX }), { only: 'image' })));
+  $('p-flip-v').addEventListener('click', () => once(() => apply((el) => ({ flipY: !el.flipY }), { only: 'image' })));
+  $('p-unlock').addEventListener('click', () => once(() => apply(() => ({ locked: false }))));
   radius.addEventListener('change', liveEnd);
 
   opacity.addEventListener('input', () => {
@@ -196,7 +223,7 @@ export function mountProperties() {
   opacity.addEventListener('change', liveEnd);
 
   // Safety: if a picker closes without "change", don't leave the step open
-  for (const el of [color, fill, radius, opacity]) el.addEventListener('blur', liveEnd);
+  for (const el of [color, fill, radius, opacity, bg]) el.addEventListener('blur', liveEnd);
 
   window.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || bar.hidden) return;

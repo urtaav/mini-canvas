@@ -3,7 +3,7 @@
 // Blobs (not base64) because they have no practical size limit and the exporters
 // can draw them directly.
 import { getElements, getPage, subscribe } from './state.js';
-import { assetIds, fromDoc, pageFromDoc, toDoc } from './doc.js';
+import { assetIds, fromDoc, liftBackground, pageFromDoc, toDoc } from './doc.js';
 
 /** @typedef {import('./state.js').El} El */
 
@@ -78,9 +78,13 @@ export async function clearSaved() {
 export async function loadSaved() {
   try {
     const raw = await run('docs', 'readonly', (s) => s.get(DOC_KEY));
-    const els = fromDoc(raw);
-    if (!els) return null;
+    const all = fromDoc(raw);
+    if (!all) return null;
     const page = pageFromDoc(raw) ?? { w: 1080, h: 1080 };
+    // Saves from before level 17: their white locked rect becomes the page color
+    const lifted = liftBackground(all, page);
+    const els = lifted.elements;
+    if (lifted.background && !page.background) page.background = lifted.background;
     /** @type {Map<string, string | null>} duplicates share one blob and one URL */
     const urls = new Map();
     for (const id of assetIds(els)) {

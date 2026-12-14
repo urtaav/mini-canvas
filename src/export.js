@@ -1,12 +1,13 @@
 // @ts-check
 // Export: draw the design on a <canvas> (PNG/JPG/PDF image) or print the page (vector PDF).
 import { getElements, getPage } from './state.js';
-import { getNode } from './render.js';
+import { getNode, imageOf, toTransform } from './render.js';
 import { baselineY, coverRect, lineX, splitLines } from './paint.js';
 import { buildPdf } from './pdf.js';
+import { safeLink } from './doc.js';
 
 /** @typedef {import('./state.js').El} El */
-/** @typedef {{ w: number, h: number }} Page */
+/** @typedef {{ w: number, h: number, background?: string }} Page */
 
 /** 1 CSS px = 0.75 pt, the usual px -> PDF unit */
 const PX_TO_PT = 0.75;
@@ -28,7 +29,7 @@ export async function renderDesign(page, scale = 1) {
   canvas.height = Math.round(page.h * scale);
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   ctx.scale(scale, scale);
-  ctx.fillStyle = '#fff'; // the page itself is white under the elements
+  ctx.fillStyle = page.background ?? '#ffffff';
   ctx.fillRect(0, 0, page.w, page.h);
 
   for (const el of getElements()) {
@@ -47,14 +48,18 @@ export async function renderDesign(page, scale = 1) {
       // Same clamp as CSS border-radius: never more than half a side
       ctx.roundRect(0, 0, el.w, el.h, Math.min(el.radius ?? 0, el.w / 2, el.h / 2));
       ctx.fill();
-    } else if (el.type === 'image' && node instanceof HTMLImageElement) {
-      await node.decode().catch(() => {});
-      if (node.naturalWidth) {
-        const c = coverRect(node.naturalWidth, node.naturalHeight, el.w, el.h);
+    } else if (el.type === 'image') {
+      const img = imageOf(node);
+      await img?.decode().catch(() => {});
+      if (img?.naturalWidth) {
+        const c = coverRect(img.naturalWidth, img.naturalHeight, el.w, el.h);
         ctx.beginPath();
-        ctx.rect(0, 0, el.w, el.h);
+        ctx.roundRect(0, 0, el.w, el.h, Math.min(el.radius ?? 0, el.w / 2, el.h / 2));
         ctx.clip();
-        ctx.drawImage(node, c.dx, c.dy, c.dw, c.dh);
+        // Same as the CSS scale on the <img>: mirror around the box center
+        ctx.translate(el.flipX ? el.w : 0, el.flipY ? el.h : 0);
+        ctx.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
+        ctx.drawImage(img, c.dx, c.dy, c.dw, c.dh);
       }
     } else if (el.type === 'text') {
       drawText(ctx, node, el);
@@ -156,18 +161,43 @@ export async function pdfBytes(page) {
  * @param {{ onBusy: (busy: boolean) => void }} opts
  */
 export function mountExport({ onBusy }) {
-  const page = getPage();
   const menu = /** @type {HTMLDetailsElement} */ (document.getElementById('export'));
   const scaleSel = /** @type {HTMLSelectElement} */ (document.getElementById('export-scale'));
 
   /** @type {Record<string, () => Promise<void> | void>} */
   const actions = {
-    png: () => exportImage(page, 'png', Number(scaleSel.value)),
-    jpg: () => exportImage(page, 'jpg', Number(scaleSel.value)),
-    pdf: async () => download(new Blob([await pdfBytes(page)], { type: 'application/pdf' }), 'diseno.pdf'),
+    png: () => exportImage(getPage(), 'png', Number(scaleSel.value)),
+    jpg: () => exportImage(getPage(), 'jpg', Number(scaleSel.value)),
+    pdf: async () => download(new Blob([await pdfBytes(getPage())], { type: 'application/pdf' }), 'diseno.pdf'),
     // The print stylesheet leaves only the page at real size (styles.css, @media print)
     print: () => window.print(),
   };
+
+  // Links only exist in the print PDF: a layer of <a> over the linked
+  // elements, built right before printing (Ctrl+P too) and removed after
+  const pageNode = /** @type {HTMLElement} */ (document.getElementById('page'));
+  /** @type {HTMLElement | null} */
+  let links = null;
+  window.addEventListener('beforeprint', () => {
+    links = document.createElement('div');
+    links.className = 'layer print-links';
+    for (const el of getElements()) {
+      const href = safeLink(el.link);
+      const node = getNode(el.id);
+      if (!href || !node) continue;
+      const a = document.createElement('a');
+      a.href = href;
+      a.style.width = `${el.w}px`;
+      a.style.height = `${node.offsetHeight}px`;
+      a.style.transform = toTransform(el);
+      links.append(a);
+    }
+    pageNode.append(links);
+  });
+  window.addEventListener('afterprint', () => {
+    links?.remove();
+    links = null;
+  });
 
   for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ (menu.querySelectorAll('[data-export]'))) {
     btn.addEventListener('click', async () => {

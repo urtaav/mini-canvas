@@ -160,8 +160,11 @@ function setupShapes() {
   }
 }
 
-/** @param {string} action */
-function runAction(action) {
+/**
+ * Toolbar, keyboard and right-click menu all end here.
+ * @param {string} action delete | duplicate | front | back | forward | backward
+ */
+export function runAction(action) {
   const ids = getSelected();
   if (!ids.length) return;
   // Deleting/moving 5 elements is one action -> one undo step
@@ -174,7 +177,8 @@ function runAction(action) {
  */
 function runOn(action, ids) {
   if (action === 'delete') {
-    for (const id of ids) remove(id);
+    // Locked means "don't touch": unlock first, like Canva
+    for (const id of ids) if (!getById(id)?.locked) remove(id);
   } else if (action === 'duplicate') {
     const copies = ids.map((id) => duplicate(id)?.id).filter((x) => x !== undefined);
     setSelection(/** @type {string[]} */ (copies));
@@ -254,7 +258,7 @@ function setupLayers() {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.id = el.id;
-      b.disabled = !!el.locked;
+      b.dataset.locked = String(Boolean(el.locked));
       b.setAttribute('aria-selected', String(selected.has(el.id)));
       const thumb = document.createElement('span');
       thumb.className = 'layer-thumb';
@@ -268,8 +272,15 @@ function setupLayers() {
       }
       const name = document.createElement('span');
       name.className = 'layer-name';
-      name.textContent = el.locked ? 'Fondo' : el.type === 'text' ? el.text ?? 'Texto' : el.type === 'image' ? 'Imagen' : 'Forma';
+      name.textContent = el.type === 'text' ? el.text ?? 'Texto' : el.type === 'image' ? 'Imagen' : 'Forma';
       b.append(thumb, name);
+      if (el.locked) {
+        const lock = document.createElement('span');
+        lock.className = 'layer-lock';
+        lock.title = 'Bloqueado';
+        lock.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+        b.append(lock);
+      }
       li.append(b);
       rows.set(el.id, b);
       return li;
@@ -280,14 +291,16 @@ function setupLayers() {
   list.addEventListener('click', (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
     const id = b?.dataset.id;
-    if (!id || !getById(id) || getById(id)?.locked) return;
+    if (!id || !getById(id)) return;
     if (e.shiftKey) toggle(id);
     else setSelection([id]);
   });
 
   // Structural changes rebuild; plain moves don't change the list
-  subscribe((_id, kind) => {
-    if (kind === 'update') return;
+  subscribe((id, kind) => {
+    if (kind === 'page') return;
+    // Plain edits keep the list; locking adds or removes the padlock
+    if (kind === 'update' && rows.get(id)?.dataset.locked === String(Boolean(getById(id)?.locked))) return;
     structureDirty = true;
     schedule();
   });

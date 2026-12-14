@@ -3,7 +3,7 @@
 
 /**
  * @typedef {import('./state.js').El} El
- * @typedef {{ w: number, h: number, name?: string }} Page
+ * @typedef {{ w: number, h: number, name?: string, background?: string }} Page
  * @typedef {{ version: number, page: Page, elements: El[] }} Doc
  */
 
@@ -41,17 +41,58 @@ export function validPage(w, h) {
   return ok(rw) && ok(rh) ? { w: rw, h: rh } : null;
 }
 
+/** Only plain #rrggbb reaches CSS: a saved or pasted doc is untrusted input */
+const HEX = /^#[0-9a-f]{6}$/i;
+
 /**
- * Page size stored with a design (older saves without a usable one -> null).
+ * Page stored with a design (older saves without a usable size -> null).
  * @param {unknown} raw
- * @returns {{ w: number, h: number, name?: string } | null}
+ * @returns {Page | null}
  */
 export function pageFromDoc(raw) {
   const page = /** @type {Partial<Doc> | null | undefined} */ (raw)?.page;
   if (!page) return null;
   const p = validPage(page.w, page.h);
   if (!p) return null;
-  return typeof page.name === 'string' ? { ...p, name: page.name } : p;
+  /** @type {Page} */
+  const out = { ...p };
+  if (typeof page.name === 'string') out.name = page.name;
+  if (typeof page.background === 'string' && HEX.test(page.background)) out.background = page.background.toLowerCase();
+  return out;
+}
+
+/**
+ * Designs saved before level 17 carried the white page as a locked rect at the
+ * bottom. The page now has its own color, so that rect turns into it.
+ * @param {El[]} elements
+ * @param {{ w: number, h: number }} page
+ * @returns {{ elements: El[], background?: string }}
+ */
+export function liftBackground(elements, page) {
+  const [first, ...rest] = elements;
+  const isBg = first && first.type === 'rect' && first.locked && !first.rotation &&
+    first.x === 0 && first.y === 0 && first.w === page.w && first.h === page.h;
+  if (!isBg) return { elements };
+  return { elements: rest, background: first.fill && HEX.test(first.fill) ? first.fill : '#ffffff' };
+}
+
+/**
+ * A link that is safe to put in an href, or null. Only http(s): a pasted
+ * design could carry "javascript:" and the print PDF makes links clickable.
+ * @param {unknown} raw
+ */
+export function safeLink(raw) {
+  if (typeof raw !== 'string') return null;
+  let s = raw.trim();
+  if (!s || /\s/.test(s)) return null;
+  // "ejemplo.com" -> https://ejemplo.com, but leave other schemes to be rejected
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') ? u.href : null;
+  } catch {
+    return null;
+  }
 }
 
 const TYPES = new Set(['image', 'text', 'rect']);

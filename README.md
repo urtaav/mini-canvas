@@ -8,10 +8,12 @@ La idea no es clonar Canva, sino entender **cómo un editor así mueve, redimens
 
 - Lienzo con imágenes, textos y figuras, uno encima de otro.
 - Seleccionar (clic, Shift+clic, rectángulo de selección), mover, redimensionar con 8 manijas y rotar.
+- Menú de clic derecho: copiar, copiar estilo, pegar, duplicar, eliminar, capas, alinear a la página, bloquear y enlace.
 - Contorno al pasar el mouse para ver cuánto ocupa cada elemento.
 - Capas: traer al frente, enviar atrás, subir, bajar; panel de capas.
 - Texto editable con doble clic; la caja crece con el contenido.
-- Barra de propiedades: fuente (16 incluidas), tamaño, color, negrita, cursiva, alineación, relleno, esquinas, opacidad.
+- Barra de propiedades: fuente (16 incluidas), tamaño, color, negrita, cursiva, alineación, relleno, esquinas, opacidad, color de fondo de la página.
+- Imágenes: voltear horizontal/vertical y redondear esquinas.
 - Guías magnéticas (snapping) contra bordes y centros.
 - Zoom al cursor y desplazamiento.
 - Deshacer / rehacer.
@@ -29,6 +31,8 @@ node serve.mjs
 ```
 
 Abrir <http://127.0.0.1:5173>. No hay `npm install`: el proyecto no tiene dependencias.
+
+El editor arranca con la hoja vacía. Para probar con contenido: **Laboratorio > Cargar ejemplo**.
 
 Hace falta el servidor porque los módulos ES no cargan desde `file://`. `serve.mjs` solo escucha en `127.0.0.1`. El puerto se cambia con la variable `PORT`.
 
@@ -76,6 +80,7 @@ src/
   pdf.js          generador mínimo de PDF
   fonts.js        catálogo de fuentes y carga antes de medir
   new-design.js   diálogo "Nuevo diseño"
+  context-menu.js menú de clic derecho, copiar estilo y enlaces
 tests/            pruebas de los módulos puros
 assets/           imágenes de muestra y fuentes (woff2 + licencias)
 docs/design.md    diseño, niveles, decisiones y mediciones
@@ -94,6 +99,8 @@ Todo el código usa `// @ts-check` con tipos en JSDoc: el editor (VS Code) marca
 ```
 
 **El orden del arreglo es el orden de capas**: el último se dibuja encima. Por eso "imagen sobre imagen" o "texto sobre texto" no necesita nada especial.
+
+El fondo no es un elemento: es el color de la página (`page.background`). Un elemento con `locked: true` se puede seleccionar, pero no se mueve, no se redimensiona ni se borra.
 
 `render.js` mantiene un `Map<id, nodo>`. Cuando cambia un elemento, solo se actualiza su nodo; los demás no se tocan. La posición se escribe siempre con:
 
@@ -139,13 +146,13 @@ Toda la página se escala con un único `transform` en `.page`. `viewport.js` co
 
 ### 7. Historial
 
-`state.js` avisa cada operación (`add`, `remove`, `update`, `order`) a `history.js`, que guarda el valor anterior y el nuevo. Un gesto completo o un pegado se agrupa con `transaction` para deshacerse en un solo paso. Límite: 200 pasos.
+`state.js` avisa cada operación (`add`, `remove`, `update`, `order`, y `page` para el color de fondo) a `history.js`, que guarda el valor anterior y el nuevo. Un gesto completo o un pegado se agrupa con `transaction` para deshacerse en un solo paso. Límite: 200 pasos.
 
 ### 8. Guardado
 
 `storage.js` usa IndexedDB:
 
-- `docs`: el diseño actual en el formato de `doc.js` (`{ version, page: { w, h, name }, elements }`).
+- `docs`: el diseño actual en el formato de `doc.js` (`{ version, page: { w, h, name, background }, elements }`).
 - `assets`: las imágenes subidas como `Blob`, referenciadas por id.
 
 El autoguardado espera a que dejes de editar (~600 ms) y también guarda al ocultar la pestaña. Al cargar, las imágenes no usadas se limpian.
@@ -154,11 +161,15 @@ El autoguardado espera a que dejes de editar (~600 ms) y también guarda al ocul
 
 Se elige al crear un diseño ("Nuevo diseño") y queda fijo durante la edición, igual que en Canva. El tamaño viaja en el documento y se aplica antes de montar el editor.
 
-### 10. Exportar
+### 10. Menú de clic derecho
 
-`export.js` vuelve a dibujar el diseño en un `<canvas>` leyendo el DOM: posiciones, estilos e incluso los saltos de línea reales del texto (con `Range.getClientRects`). De ahí salen PNG y JPG. El PDF imagen mete ese JPG en un PDF escrito a mano (`pdf.js`, sin librerías). "PDF para imprimir" usa `window.print()` con una hoja `@page` del tamaño del diseño, así el texto queda seleccionable.
+`context-menu.js` arma el menú desde una lista de acciones y reusa las mismas funciones que los atajos de teclado. "Copiar estilo" guarda el estilo del elemento (`pickStyle` en `props.js`) y lo aplica al siguiente elemento que se haga clic. "Alinear" mueve la caja visible del elemento (contando la rotación) a un borde de la página (`alignDelta` en `geometry.js`).
 
-### 11. Fuentes
+### 11. Exportar
+
+`export.js` vuelve a dibujar el diseño en un `<canvas>` leyendo el DOM: posiciones, estilos e incluso los saltos de línea reales del texto (con `Range.getClientRects`). De ahí salen PNG y JPG. El PDF imagen mete ese JPG en un PDF escrito a mano (`pdf.js`, sin librerías). "PDF para imprimir" usa `window.print()` con una hoja `@page` del tamaño del diseño, así el texto queda seleccionable y los enlaces funcionan: justo antes de imprimir se pone una capa de `<a>` sobre los elementos con enlace (solo `http`/`https`, validado con `safeLink`).
+
+### 12. Fuentes
 
 Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licencia OFL/Apache, solo caracteres latinos). No se pide nada a servidores externos. Antes de medir la altura de un texto se espera a que su fuente cargue (`ensureFont`); si no, se mediría con la fuente de respaldo.
 
@@ -175,6 +186,9 @@ Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licenci
 | Al frente / al fondo | Ctrl+Shift+] / Ctrl+Shift+[ |
 | Mover 1 px / 10 px | Flechas / Shift+flechas |
 | Negrita / cursiva | Ctrl+B / Ctrl+I |
+| Copiar estilo | Ctrl+Alt+C (luego clic en otro elemento; Esc cancela) |
+| Enlace | Ctrl+K |
+| Menú contextual | Clic derecho |
 | Zoom | Ctrl+rueda, Ctrl+= / Ctrl+- |
 | Ajustar a la pantalla | Ctrl+0 |
 | Desplazar | Rueda, espacio+arrastrar |
@@ -183,7 +197,8 @@ Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licenci
 ## Limitaciones conocidas
 
 - Una página por diseño y un diseño guardado a la vez.
-- Sin agrupar permanente, recortar imágenes ni filtros.
+- Sin agrupar permanente, recortar imágenes ni filtros (recortar está planeado).
+- Los enlaces solo funcionan en "PDF para imprimir".
 - Las cursivas de las fuentes incluidas las sintetiza el navegador.
 - Probado en Chrome/Edge. Otros navegadores no se han probado.
 

@@ -21,10 +21,10 @@ let pasteCount = 0;
 /** @param {EventTarget | null} t */
 const isTyping = (t) => t instanceof Element && Boolean(t.closest('input, select, textarea, [contenteditable]'));
 
-/** Selected elements in z-order, so a pasted group keeps its stacking. */
+/** Selected elements in z-order, so a pasted group keeps its stacking (copies come out unlocked). */
 function selectedEls() {
   const sel = new Set(getSelected());
-  return getElements().filter((el) => sel.has(el.id) && !el.locked);
+  return getElements().filter((el) => sel.has(el.id));
 }
 
 /**
@@ -82,6 +82,40 @@ async function pasteElements(json) {
   transaction(() => setSelection(forPaste(ready, pasteCount).map((d) => add(d).id)));
 }
 
+/**
+ * "Copiar" from the right-click menu. execCommand runs our own copy handler
+ * inside the click, so it writes the same two formats as Ctrl+C.
+ */
+export function copyFromMenu() {
+  if (!document.execCommand('copy')) console.warn('El navegador no dejó copiar desde el menú');
+}
+
+/**
+ * "Pegar" from the menu. Pages can't fire a real paste event, so read the
+ * clipboard API (the browser may ask for permission). Our own copy is known
+ * by its text and comes from memory; without permission, memory is the fallback.
+ */
+export async function pasteFromMenu() {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const image = item.types.find((t) => t.startsWith('image/'));
+      if (image) {
+        const blob = await item.getType(image);
+        await addImageFile(new File([blob], 'pegado', { type: image }));
+        return;
+      }
+      if (item.types.includes('text/plain')) {
+        const plain = await (await item.getType('text/plain')).text();
+        if (lastClip && plain === lastPlain) await pasteElements(lastClip);
+        else if (plain.trim()) addText(plain.trim());
+        return;
+      }
+    }
+  } catch {
+    if (lastClip) await pasteElements(lastClip);
+  }
+}
+
 export function mountClipboard() {
   document.addEventListener('copy', (e) => {
     if (!isTyping(e.target)) copy(e);
@@ -89,7 +123,8 @@ export function mountClipboard() {
 
   document.addEventListener('cut', (e) => {
     if (isTyping(e.target) || !copy(e)) return;
-    const ids = selectedEls().map((el) => el.id);
+    // Locked elements are copied but stay in place
+    const ids = selectedEls().filter((el) => !el.locked).map((el) => el.id);
     transaction(() => ids.forEach(remove));
     pasteCount = -1;
   });

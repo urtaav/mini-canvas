@@ -255,3 +255,30 @@ const SIDE_HANDLE_MIN = 36;
 export function sideHandles(w, h, scale) {
   return { ew: h * scale >= SIDE_HANDLE_MIN, ns: w * scale >= SIDE_HANDLE_MIN };
 }
+
+/**
+ * @typedef {'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'} AlignEdge
+ * @typedef {{ left: number, top: number, right: number, bottom: number }} Box
+ */
+
+/**
+ * "Alinear a la página": how far to move so the VISIBLE box (rotation
+ * included) touches that edge of the area. Only one axis moves.
+ * @param {Box} box
+ * @param {Box} area
+ * @param {AlignEdge} edge
+ */
+export function alignDelta(box, area, edge) {
+  const mid = (/** @type {number} */ a, /** @type {number} */ b) => (a + b) / 2;
+  const dx = {
+    left: area.left - box.left,
+    center: mid(area.left, area.right) - mid(box.left, box.right),
+    right: area.right - box.right,
+  }[/** @type {'left'} */ (edge)];
+  const dy = {
+    top: area.top - box.top,
+    middle: mid(area.top, area.bottom) - mid(box.top, box.bottom),
+    bottom: area.bottom - box.bottom,
+  }[/** @type {'top'} */ (edge)];
+  return { dx: dx ?? 0, dy: dy ?? 0 };
+}

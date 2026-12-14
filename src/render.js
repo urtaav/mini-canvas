@@ -116,17 +116,26 @@ function syncNode(container, el) {
 function createNode(el) {
   /** @type {HTMLElement} */
   let node;
+  node = document.createElement('div');
   if (el.type === 'image') {
+    // Box + picture: corners clip on the box, flipping happens on the picture,
+    // so the selection handles and every gesture keep working on the box
     const img = document.createElement('img');
     img.draggable = false;
     img.alt = '';
-    node = img;
-  } else {
-    node = document.createElement('div');
+    node.append(img);
   }
-  node.className = `el el-${el.type}${el.locked ? ' is-locked' : ''}`;
+  node.className = `el el-${el.type}`;
   node.dataset.id = el.id;
   return node;
+}
+
+/**
+ * The <img> inside an image element's box.
+ * @param {HTMLElement | undefined} node
+ */
+export function imageOf(node) {
+  return /** @type {HTMLImageElement | null} */ (node?.firstElementChild ?? null);
 }
 
 /** @param {{x: number, y: number, rotation: number}} el */
@@ -155,8 +164,16 @@ export function applyEl(node, el) {
     node.style.transform = toTransform(el);
   }
 
-  if (el.type === 'image' && node instanceof HTMLImageElement) {
-    if (el.src && node.getAttribute('src') !== el.src) node.src = el.src;
+  node.classList.toggle('is-locked', Boolean(el.locked));
+  // Links only work in the print PDF; in the editor the tooltip tells it's there
+  node.title = el.link ? `Enlace: ${el.link}` : '';
+  if (el.type === 'image') {
+    const img = imageOf(node);
+    if (img) {
+      if (el.src && img.getAttribute('src') !== el.src) img.src = el.src;
+      img.style.scale = el.flipX || el.flipY ? `${el.flipX ? -1 : 1} ${el.flipY ? -1 : 1}` : '';
+    }
+    node.style.borderRadius = el.radius ? `${el.radius}px` : '';
   } else if (el.type === 'text') {
     // Never overwrite what the user is typing (e.g. color changed mid-edit)
     if (!node.classList.contains('is-editing') && node.textContent !== el.text) node.textContent = el.text ?? '';

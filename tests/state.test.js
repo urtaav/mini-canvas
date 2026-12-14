@@ -10,31 +10,31 @@ let byName;
 beforeEach(() => {
   clearAll();
   byName = {};
-  add({ ...base, type: 'rect', text: 'bg', locked: true });
   for (const name of ['a', 'b', 'c', 'd']) byName[name] = add({ ...base, text: name }).id;
 });
 
 test('reorder front/back', () => {
   reorder(byName.b, 'front');
-  assert.deepEqual(ids(), ['bg', 'a', 'c', 'd', 'b']);
+  assert.deepEqual(ids(), ['a', 'c', 'd', 'b']);
   reorder(byName.d, 'back');
-  assert.deepEqual(ids(), ['bg', 'd', 'a', 'c', 'b']);
+  assert.deepEqual(ids(), ['d', 'a', 'c', 'b']);
 });
 
-test('back never goes below a locked background', () => {
-  reorder(byName.a, 'back');
-  assert.deepEqual(ids(), ['bg', 'a', 'b', 'c', 'd']);
-  reorder(byName.a, 'backward');
-  assert.deepEqual(ids(), ['bg', 'a', 'b', 'c', 'd']);
+test('the page color is not an element: back really is the bottom, locked or not', () => {
+  restore({ ...base, id: 'lk', text: 'lk', locked: true }, 0);
+  reorder(byName.c, 'back');
+  assert.deepEqual(ids(), ['c', 'lk', 'a', 'b', 'd']);
+  reorder(byName.c, 'backward');
+  assert.deepEqual(ids(), ['c', 'lk', 'a', 'b', 'd']);
 });
 
 test('forward/backward move one step and stop at the ends', () => {
   reorder(byName.b, 'forward');
-  assert.deepEqual(ids(), ['bg', 'a', 'c', 'b', 'd']);
+  assert.deepEqual(ids(), ['a', 'c', 'b', 'd']);
   reorder(byName.d, 'forward');
-  assert.deepEqual(ids(), ['bg', 'a', 'c', 'b', 'd']);
+  assert.deepEqual(ids(), ['a', 'c', 'b', 'd']);
   reorder(byName.c, 'backward');
-  assert.deepEqual(ids(), ['bg', 'c', 'a', 'b', 'd']);
+  assert.deepEqual(ids(), ['c', 'a', 'b', 'd']);
 });
 
 test('remove drops the element and notifies with kind "remove"', () => {
@@ -42,7 +42,7 @@ test('remove drops the element and notifies with kind "remove"', () => {
   const off = subscribe((id, kind) => events.push([id, kind]));
   remove(byName.c);
   off();
-  assert.deepEqual(ids(), ['bg', 'a', 'b', 'd']);
+  assert.deepEqual(ids(), ['a', 'b', 'd']);
   assert.deepEqual(events, [[byName.c, 'remove']]);
 });
 
@@ -50,7 +50,7 @@ test('duplicate goes right above the original, offset, with a new id', () => {
   const copy = duplicate(byName.b);
   assert.ok(copy);
   assert.notEqual(copy.id, byName.b);
-  assert.deepEqual(ids(), ['bg', 'a', 'b', 'b', 'c', 'd']);
+  assert.deepEqual(ids(), ['a', 'b', 'b', 'c', 'd']);
   assert.equal(copy.x, 20);
   assert.equal(copy.y, 20);
 });

@@ -8,16 +8,17 @@
  *   src?: string, text?: string, fontSize?: number, fontWeight?: number,
  *   color?: string, fill?: string, radius?: number, locked?: boolean,
  *   font?: string, italic?: boolean, align?: 'left' | 'center' | 'right', opacity?: number,
- *   asset?: string
+ *   asset?: string, flipX?: boolean, flipY?: boolean, link?: string
  * }} El
- * @typedef {'add' | 'update' | 'remove' | 'order'} ChangeKind
+ * @typedef {'add' | 'update' | 'remove' | 'order' | 'page'} ChangeKind
  * @typedef {(id: string, kind: ChangeKind) => void} Listener
  * @typedef {'front' | 'back' | 'forward' | 'backward'} ReorderOp
  * @typedef {(
  *   { kind: 'add', el: El, index: number } |
  *   { kind: 'remove', el: El, index: number } |
  *   { kind: 'update', id: string, before: Partial<El>, after: Partial<El> } |
- *   { kind: 'order', id: string, from: number, to: number }
+ *   { kind: 'order', id: string, from: number, to: number } |
+ *   { kind: 'page', before: { background?: string }, after: { background?: string } }
  * )} Op
  */
 
@@ -32,7 +33,7 @@ export function setRecorder(fn) {
 /**
  * Page size of this design. Chosen when the design is created (like Canva's
  * templates) and fixed after that: set once at startup, before anything mounts.
- * @type {{ w: number, h: number, name?: string }}
+ * @type {{ w: number, h: number, name?: string, background?: string }}
  */
 let page = { w: 1080, h: 1080 };
 
@@ -40,9 +41,23 @@ export function getPage() {
   return page;
 }
 
-/** @param {{ w: number, h: number, name?: string }} p */
+/** @param {{ w: number, h: number, name?: string, background?: string }} p */
 export function setPage(p) {
   page = { ...p };
+}
+
+/**
+ * Page color (Canva's "Color de fondo"). Unlike the size it can change any
+ * time, so it goes through the recorder like an element update.
+ * Listeners get kind 'page' with an empty id.
+ * @param {string} color
+ */
+export function setBackground(color) {
+  const before = page.background ?? '#ffffff';
+  if (before === color) return;
+  recorder?.({ kind: 'page', before: { background: before }, after: { background: color } });
+  page = { ...page, background: color };
+  emit('', 'page');
 }
 
 /** @type {El[]} Array order = z-order (last one on top) */
@@ -144,22 +159,19 @@ export function duplicate(id) {
 }
 
 /**
- * Change z-order. Locked elements at the bottom (the page background)
- * act as a floor: nothing goes below them.
+ * Change z-order. The page color is not an element, so "back" really is index 0.
  * @param {string} id
  * @param {ReorderOp} op
  */
 export function reorder(id, op) {
   const from = elements.findIndex((e) => e.id === id);
   if (from < 0) return;
-  let floor = 0;
-  while (floor < elements.length && elements[floor].locked) floor++;
   const top = elements.length - 1;
   const to = {
     front: top,
-    back: floor,
+    back: 0,
     forward: Math.min(top, from + 1),
-    backward: Math.max(floor, from - 1),
+    backward: Math.max(0, from - 1),
   }[op];
   moveTo(id, to);
 }

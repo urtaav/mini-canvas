@@ -57,6 +57,9 @@ Varias páginas, cambiar el tamaño a mitad de edición, colaboración, backend,
 | 14 | Copiar/cortar/pegar + mover con flechas | hecho |
 | 15 | Pulido: manijas en elementos chicos, color mezclado, flechas con capa única, soltar 2000 más rápido | hecho |
 | 16 | Contorno al pasar el mouse, hoja blanca, plantillas de tamaño (Nuevo diseño), 16 fuentes propias | hecho |
+| 17 | Lienzo limpio, color de fondo, menú de clic derecho, bloquear, copiar estilo, alinear, enlace, voltear y esquinas en imágenes | hecho |
+| 18 | Figuras y elementos (tipo `shape` con trazo SVG, íconos) | pendiente |
+| 19 | Recortar imagen | pendiente |
 
 ## Checklist por nivel
 **1. Datos → DOM**
@@ -277,6 +280,27 @@ Decisiones del nivel 16:
 - `ensureFont` espera la fuente antes de medir el alto del texto; si no, el auto-alto se calcula con la fuente de respaldo.
 - Fuera de alcance: cambiar tamaño durante la edición, cursivas reales de las fuentes web (se sintetizan), contorno de hover desde el panel de capas.
 
+**17. Menú de clic derecho e imagen**
+- [ ] Al abrir por primera vez o crear un diseño: hoja limpia (la muestra está en Laboratorio > Cargar ejemplo)
+- [ ] Clic en la hoja vacía: "Color de fondo" en la barra; el selector es un solo paso de deshacer
+- [ ] Clic derecho en un elemento: Copiar, Copiar estilo, Pegar, Duplicar, Eliminar, Capa ▸, Alinear a la página ▸, Bloquear, Enlace
+- [ ] Clic derecho en la hoja vacía: Pegar, Color de fondo, Seleccionar todo, Mostrar capas
+- [ ] El menú no se sale de la pantalla; flechas, Enter y Esc funcionan
+- [ ] Bloquear: se selecciona, muestra candado, no se mueve ni se borra; la copia pegada sale desbloqueada
+- [ ] Copiar estilo (Ctrl+Alt+C): el siguiente clic pinta el estilo; Esc cancela; un Ctrl+Z lo quita
+- [ ] Imagen: voltear horizontal/vertical y esquinas redondeadas, iguales en el export
+- [ ] Enlace (Ctrl+K): solo http/https; funciona como link en el PDF para imprimir
+
+Decisiones del nivel 17:
+- El fondo dejó de ser un rect bloqueado: ahora es `page.background`, como en Canva. Así `locked` puede significar "no mover" y el orden de capas ya no tiene piso. Los diseños viejos se migran al cargar (`liftBackground` en doc.js).
+- El color de fondo entra al historial como op `page`; varias del selector de color en una transacción se juntan en una.
+- Imagen = `div > img`: volteo con `scale` en el img (las manijas y los gestos no se enteran), esquinas con `overflow: hidden` en el div. Es la misma estructura que necesita recortar (nivel 19).
+- Menú en su propio módulo (`context-menu.js`), construido desde una lista. Escucha teclas en fase de captura mientras está abierto, para que Esc no limpie también la selección.
+- Copiar estilo guarda el redondeo como fracción del lado corto (`pickStyle`/`styleFor`), así se ve igual en otro tamaño.
+- Pegar desde el menú usa `navigator.clipboard.read()` (puede pedir permiso); si no hay permiso, pega la última copia propia.
+- Enlace: `safeLink` acepta solo http/https y se vuelve a validar al imprimir: un diseño pegado podría traer `javascript:`. Los links se crean como capa de `<a>` solo durante la impresión (`beforeprint`).
+- Fuera de alcance: Comentar (sin colaboración no aporta), pegar en la posición del cursor, distribuir espacio entre elementos, indicador visual de enlace (solo tooltip).
+
 ## Mediciones
 Nivel 2 — arrastre automatizado de 60 movimientos (Edge headless, sin throttling):
 
@@ -337,3 +361,5 @@ Nivel 15 — soltar un arrastre de 2004 seleccionados (CPU 4x): JS 435 → 266 m
 Estrés final (`stress-nivel15`): como el diseño ahora persiste, el escenario "2000" arrancó con 2505 elementos. Aun así "arrastrar TODO seleccionado" da 20 fps (antes 13-14 con 2005).
 
 Nivel 16 — export con Bebas Neue + Pacifico vs DOM: 0.34% de píxeles distintos. Historia 1080×1920: PNG 2× = 2160×3840; hoja de impresión MediaBox 810×1440 pt.
+
+Nivel 17 — pantalla vs export con imagen volteada, esquinas al 25% y fondo de color: 0.60% de píxeles distintos.

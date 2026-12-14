@@ -43,8 +43,8 @@ export function setupInteractions({ content, overlay, workspace, getPageOrigin, 
     if (node?.classList.contains('is-editing')) return;
     const el = node?.dataset.id ? getById(node.dataset.id) : undefined;
 
-    // Empty space or the locked background: rubber-band selection (Shift adds)
-    if (!node || !el || el.locked) {
+    // Empty page: rubber-band selection (Shift adds)
+    if (!node || !el) {
       e.preventDefault();
       startMarquee(e, getPageOrigin(), e.shiftKey);
       return;
@@ -295,8 +295,10 @@ function startMove(e, grabbed, o, onStats) {
   const mode = getRenderMode();
   const items = getSelected()
     .map((id) => ({ el: getById(id), node: getNode(id), box: getBox(id) }))
-    .filter((i) => i.el && i.node)
+    // Locked ones stay put (they can still be selected, like in Canva)
+    .filter((i) => i.el && i.node && !i.el.locked)
     .map((i) => ({ ...i, el: /** @type {El} */ (i.el), node: /** @type {HTMLElement} */ (i.node), sx: i.el?.x ?? 0, sy: i.el?.y ?? 0 }));
+  if (!items.length) return;
   const start = { px: e.clientX, py: e.clientY };
   const stats = { events: 0, domWrites: 0, ms: 0 };
   let dx = 0;
@@ -305,7 +307,7 @@ function startMove(e, grabbed, o, onStats) {
   // Snapping setup, once per drag: sorted target lines + the group's box
   const moving = new Set(items.map((i) => i.el.id));
   const targets = collectTargets(
-    getElements().filter((el) => !el.locked && !moving.has(el.id)),
+    getElements().filter((el) => !moving.has(el.id)),
     getPage(),
   );
   const group = unionAABB(items.map((i) => getAABB(i.el)));

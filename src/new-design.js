@@ -25,11 +25,9 @@ function node(tag, className, text) {
 
 /** @param {{ w: number, h: number, name: string }} page */
 async function create(page) {
-  const hasWork = getElements().some((el) => !el.locked);
-  if (hasWork && !confirm('Se reemplazará tu diseño actual. ¿Continuar?')) return;
-  // A white locked background the size of the page, nothing else
-  const bg = { id: 'el1', type: /** @type {const} */ ('rect'), x: 0, y: 0, w: page.w, h: page.h, rotation: 0, fill: '#ffffff', locked: true };
-  await replaceDesign(toDoc([bg], page));
+  if (getElements().length && !confirm('Se reemplazará tu diseño actual. ¿Continuar?')) return;
+  // A clean white page, nothing on it
+  await replaceDesign(toDoc([], { ...page, background: '#ffffff' }));
   location.reload();
 }
 

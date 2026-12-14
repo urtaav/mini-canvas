@@ -1,5 +1,5 @@
 // @ts-check
-import { getById, moveTo, remove, restore, setRecorder, update } from './state.js';
+import { getById, moveTo, remove, restore, setBackground, setRecorder, update } from './state.js';
 
 /**
  * Undo/redo by recording what each state change did (with enough data to
@@ -36,6 +36,10 @@ setRecorder((op) => {
  */
 function addTo(ops, op) {
   const last = ops[ops.length - 1];
+  if (last && last.kind === 'page' && op.kind === 'page') {
+    last.after = op.after;
+    return;
+  }
   if (last && last.kind === 'update' && op.kind === 'update' && last.id === op.id) {
     for (const k of /** @type {(keyof typeof op.before)[]} */ (Object.keys(op.before))) {
       if (!(k in last.before)) /** @type {any} */ (last.before)[k] = op.before[k];
@@ -90,6 +94,7 @@ function applyInverse(op) {
   if (op.kind === 'add') remove(op.el.id);
   else if (op.kind === 'remove') restore(op.el, op.index);
   else if (op.kind === 'update') update(op.id, op.before);
+  else if (op.kind === 'page') setBackground(op.before.background ?? '#ffffff');
   else moveTo(op.id, op.from);
 }
 
@@ -99,6 +104,7 @@ function applyForward(op) {
   else if (op.kind === 'remove') remove(op.el.id);
   else if (op.kind === 'update' && getById(op.id)) update(op.id, op.after);
   else if (op.kind === 'order') moveTo(op.id, op.to);
+  else if (op.kind === 'page') setBackground(op.after.background ?? '#ffffff');
 }
 
 export function undo() {

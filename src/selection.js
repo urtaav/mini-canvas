@@ -131,6 +131,8 @@ export function mountSelection(overlayLayer) {
     }
     const box = boxes.get(id);
     const el = getById(id);
+    // Locked/unlocked: handles come or go
+    if (box && el && box.dataset.locked !== String(Boolean(el.locked))) draw();
     if (box && el) {
       positionBox(box, el);
       if (selected.size > 1) queueGroup();
@@ -151,6 +153,8 @@ function draw() {
   }
   const single = selected.size === 1;
   groupFrame.hidden = selected.size < 2;
+  // A locked member would refuse to scale: no group handles then
+  groupFrame.classList.toggle('has-locked', [...selected].some((id) => getById(id)?.locked));
   if (!groupFrame.hidden) queueGroup();
   for (const id of selected) {
     const el = getById(id);
@@ -163,9 +167,20 @@ function draw() {
       boxes.set(id, box);
     }
     box.classList.toggle('is-member', !single);
-    box.replaceChildren(...(single ? makeHandles(el.type === 'text' ? TEXT_HANDLES : ALL_HANDLES) : []));
+    box.dataset.locked = String(Boolean(el.locked));
+    if (single && el.locked) box.replaceChildren(lockBadge());
+    else box.replaceChildren(...(single ? makeHandles(el.type === 'text' ? TEXT_HANDLES : ALL_HANDLES) : []));
     positionBox(box, el);
   }
+}
+
+/** Small padlock on a locked element's box: shows why there are no handles */
+function lockBadge() {
+  const b = document.createElement('div');
+  b.className = 'lock-badge';
+  b.title = 'Bloqueado: clic derecho > Desbloquear';
+  b.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  return b;
 }
 
 /**
@@ -277,7 +292,7 @@ export function showMarquee(r) {
  */
 export function showHover(id) {
   const el = id ? getById(id) : undefined;
-  if (!id || !el || el.locked || selected.has(id)) {
+  if (!id || !el || selected.has(id)) {
     hoverId = null;
     hoverBox.hidden = true;
     return;
