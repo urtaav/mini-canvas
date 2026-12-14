@@ -96,6 +96,9 @@ export function safeLink(raw) {
   }
 }
 
+/** Crop zoom limit (also the slider's max) */
+export const MAX_ZOOM = 5;
+
 const TYPES = new Set(['image', 'text', 'rect', 'shape']);
 const NUMS = /** @type {const} */ (['x', 'y', 'w', 'h', 'rotation']);
 
@@ -126,7 +129,15 @@ export function toDoc(elements, page) {
 export function fromDoc(raw) {
   const doc = /** @type {Partial<Doc> | null | undefined} */ (raw);
   if (!doc || doc.version !== DOC_VERSION || !Array.isArray(doc.elements)) return null;
-  return doc.elements.filter(isValid).map((el) => ({ ...el }));
+  return doc.elements.filter(isValid).map((el) => {
+    const copy = { ...el };
+    // A crop is three plain numbers; anything else would break the layout math
+    const c = /** @type {Record<string, unknown> | undefined} */ (copy.crop);
+    const ok = c && [c.cx, c.cy].every((v) => typeof v === 'number' && v >= 0 && v <= 1) &&
+      typeof c.zoom === 'number' && c.zoom >= 1 && c.zoom <= MAX_ZOOM;
+    if (copy.crop !== undefined && !ok) delete copy.crop;
+    return copy;
+  });
 }
 
 /** @param {unknown} v */

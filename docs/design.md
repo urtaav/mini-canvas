@@ -59,7 +59,7 @@ Varias páginas, cambiar el tamaño a mitad de edición, colaboración, backend,
 | 16 | Contorno al pasar el mouse, hoja blanca, plantillas de tamaño (Nuevo diseño), 16 fuentes propias | hecho |
 | 17 | Lienzo limpio, color de fondo, menú de clic derecho, bloquear, copiar estilo, alinear, enlace, voltear y esquinas en imágenes | hecho |
 | 18 | Figuras y elementos: 18 figuras, 4 líneas, 32 íconos, buscador, borde y grosor | hecho |
-| 19 | Recortar imagen | pendiente |
+| 19 | Recortar imagen: marco, mover la foto, zoom, rotada y volteada | hecho |
 
 ## Checklist por nivel
 **1. Datos → DOM**
@@ -320,6 +320,24 @@ Decisiones del nivel 18:
 - Arreglo de paso: escalar un grupo ahora también escala las esquinas de las imágenes.
 - Fuera de alcance: líneas con extremos arrastrables (las puntas de flecha se deforman si la caja cambia mucho de proporción), editar nodos del trazo, íconos rellenos.
 
+**19. Recortar imagen**
+- [ ] Doble clic en una imagen, botón "Recortar" o clic derecho > Recortar: entra al modo recorte; la foto completa se ve atenuada detrás del marco
+- [ ] Arrastrar dentro del marco mueve la foto; el zoom (100–500%) la agranda
+- [ ] Manijas: mueven el marco, la foto queda quieta; el marco no sale de la foto
+- [ ] Funciona igual con la imagen rotada y volteada
+- [ ] Listo / Enter / clic afuera aplican (un paso de deshacer); Esc cancela; Supr y flechas no hacen nada mientras se recorta
+- [ ] Redimensionar normal por un lado recorta en vez de estirar
+- [ ] Bloqueada: no se puede recortar
+- [ ] Export igual a la pantalla; el recorte se guarda
+
+Decisiones del nivel 19:
+- `crop = { cx, cy, zoom }`: punto de la foto que queda en el centro del marco (fracción) y zoom sobre "cover". Se guarda en fracciones, no en píxeles, para que sobreviva a cualquier resize. `placeImage` lo acota: el marco nunca muestra un borde vacío.
+- La foto nunca se estira: sin `crop` se ve como `object-fit: cover` (igual que antes); con `crop` el img lleva tamaño y posición absolutos, los mismos números que usa el export.
+- Modo recorte en su propio módulo (`crop.js`). Igual que un arrastre: durante el gesto solo se toca el DOM (borrador); al aplicar, un solo `update` con x, y, w, h y crop.
+- Manijas en recorte: `resizeEl` de siempre, luego el marco nuevo se pasa a coordenadas locales de la caja vieja (des-rotando alrededor del centro), `cropForFrame` lo acota a la foto y se vuelve a rotar a la página. Volteo: lo que se ve está espejado, así que `cx`/`cy` y el arrastre se espejan.
+- Teclas en fase de captura mientras se recorta (como el menú): Supr, flechas y Ctrl+Z no tocan nada a medias. Si otro cambio llega al elemento (deshacer desde el botón, capas), el recorte se cancela.
+- Fuera de alcance: recortar con proporción fija, rotar la foto dentro del marco, recortar varias imágenes a la vez, recortar figuras.
+
 ## Mediciones
 Nivel 2 — arrastre automatizado de 60 movimientos (Edge headless, sin throttling):
 
@@ -384,3 +402,5 @@ Nivel 16 — export con Bebas Neue + Pacifico vs DOM: 0.34% de píxeles distinto
 Nivel 17 — pantalla vs export con imagen volteada, esquinas al 25% y fondo de color: 0.60% de píxeles distintos.
 
 Nivel 18 — pantalla vs export con corazón con borde, estrella, anillo (evenodd), flecha, línea punteada e íconos: 0.35% de píxeles distintos. Con zoom 68% → 106% el trazo en pantalla pasa de 5.02 a 7.85 px: 7.4 px de página en ambos casos.
+
+Nivel 19 — pantalla vs export con una imagen recortada (zoom 161%, marco movido) y otra rotada 20°, volteada y recortada (zoom 180%): 0.12% de píxeles distintos. Con las manijas de recorte la foto atenuada no se mueve ni un píxel (también rotada y volteada).

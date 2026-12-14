@@ -15,6 +15,7 @@ import { PAGE_SIZE } from './doc.js';
 import { mountNewDesign } from './new-design.js';
 import { ensureFont } from './fonts.js';
 import { mountContextMenu } from './context-menu.js';
+import { mountCrop } from './crop.js';
 
 const workspace = /** @type {HTMLElement} */ (document.getElementById('workspace'));
 const page = /** @type {HTMLElement} */ (document.getElementById('page'));
@@ -74,17 +75,19 @@ mountRenderer(content, (count) => {
 
 mountSelection(overlay);
 
+/** Read layout once per gesture, never inside pointermove.
+ * Built from the view (not the page's rect) so a pending zoom frame can't skew it. */
+const getPageOrigin = () => {
+  const r = workspace.getBoundingClientRect();
+  const v = getView();
+  return { left: r.left + v.x, top: r.top + v.y, scale: v.scale };
+};
+
 setupInteractions({
   content,
   overlay,
   workspace,
-  // Read layout once per gesture, never inside pointermove.
-  // Built from the view (not the page's rect) so a pending zoom frame can't skew it.
-  getPageOrigin: () => {
-    const r = workspace.getBoundingClientRect();
-    const v = getView();
-    return { left: r.left + v.x, top: r.top + v.y, scale: v.scale };
-  },
+  getPageOrigin,
   onStats: (s) => {
     const label = s.mode === 'naive' ? 'Ingenuo' : 'Optimizado';
     dragStats.textContent =
@@ -119,6 +122,7 @@ mountAutosave({
 mountClipboard();
 mountNewDesign();
 mountContextMenu({ content, workspace });
+mountCrop({ content, overlay, workspace, getPageOrigin });
 
 mountExport({
   onBusy: (busy) => document.body.classList.toggle('is-exporting', busy),

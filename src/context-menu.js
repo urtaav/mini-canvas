@@ -11,6 +11,7 @@ import { safeLink } from './doc.js';
 import { runAction } from './panels.js';
 import { copyFromMenu, pasteFromMenu } from './clipboard.js';
 import { fitTextHeight } from './text-edit.js';
+import { canCrop, startCrop } from './crop.js';
 
 /**
  * @typedef {import('./state.js').El} El
@@ -119,6 +120,7 @@ function elementEntries() {
     { label: 'Copiar', keys: `${MOD}C`, icon: 'i-copy', run: copyFromMenu },
     { label: 'Copiar estilo', keys: `${MOD}Alt+C`, icon: 'i-brush', run: startPainting, disabled: several },
     { label: 'Pegar', keys: `${MOD}V`, icon: 'i-paste', run: () => void pasteFromMenu() },
+    ...(!several && canCrop(els[0]?.id) ? [{ label: 'Recortar', icon: 'i-crop', run: () => startCrop(els[0].id) }] : []),
     { label: 'Duplicar', keys: `${MOD}D`, icon: 'i-duplicate', run: () => runAction('duplicate') },
     { label: 'Eliminar', keys: 'Supr', icon: 'i-trash', run: () => runAction('delete'), disabled: allLocked, danger: true },
     'sep',

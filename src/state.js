@@ -9,7 +9,8 @@
  *   color?: string, fill?: string, radius?: number, locked?: boolean,
  *   font?: string, italic?: boolean, align?: 'left' | 'center' | 'right', opacity?: number,
  *   asset?: string, flipX?: boolean, flipY?: boolean, link?: string,
- *   shape?: string, stroke?: string, strokeWidth?: number
+ *   shape?: string, stroke?: string, strokeWidth?: number,
+ *   crop?: { cx: number, cy: number, zoom: number }
  * }} El
  * @typedef {'add' | 'update' | 'remove' | 'order' | 'page'} ChangeKind
  * @typedef {(id: string, kind: ChangeKind) => void} Listener

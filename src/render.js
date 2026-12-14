@@ -2,7 +2,7 @@
 import { getById, getElements, subscribe } from './state.js';
 import { FONTS } from './fonts.js';
 import { scalePath, shapeDef } from './shapes.js';
-import { shapePaint } from './paint.js';
+import { placeImage, shapePaint } from './paint.js';
 
 /** @typedef {import('./state.js').El} El */
 
@@ -131,6 +131,11 @@ function createNode(el) {
     const img = document.createElement('img');
     img.draggable = false;
     img.alt = '';
+    // A crop needs the natural size: place it again once the picture is in
+    img.addEventListener('load', () => {
+      const cur = getById(el.id);
+      if (cur?.crop) applyEl(node, cur);
+    });
     node.append(img);
   }
   node.className = `el el-${el.type}`;
@@ -179,6 +184,7 @@ export function applyEl(node, el) {
     const img = imageOf(node);
     if (img) {
       if (el.src && img.getAttribute('src') !== el.src) img.src = el.src;
+      placeCropped(img, el);
       img.style.scale = el.flipX || el.flipY ? `${el.flipX ? -1 : 1} ${el.flipY ? -1 : 1}` : '';
     }
     node.style.borderRadius = el.radius ? `${el.radius}px` : '';
@@ -224,4 +230,25 @@ function paintShape(node, el) {
   path.setAttribute('stroke', p.stroke ?? 'none');
   path.setAttribute('stroke-width', String(p.width));
   path.setAttribute('stroke-dasharray', p.dash ? p.dash.join(' ') : 'none');
+}
+
+/**
+ * Cropped picture: absolute size and offset inside the box (same numbers as
+ * the export). Without a crop, CSS object-fit: cover does it.
+ * A flipped box mirrors the whole content, so the offset is mirrored too.
+ * @param {HTMLImageElement} img
+ * @param {El} el
+ */
+export function placeCropped(img, el) {
+  const s = img.style;
+  if (!el.crop || !img.naturalWidth) {
+    s.position = s.left = s.top = s.width = s.height = '';
+    return;
+  }
+  const p = placeImage(img.naturalWidth, img.naturalHeight, el.w, el.h, el.crop);
+  s.position = 'absolute';
+  s.left = `${el.flipX ? el.w - p.dx - p.dw : p.dx}px`;
+  s.top = `${el.flipY ? el.h - p.dy - p.dh : p.dy}px`;
+  s.width = `${p.dw}px`;
+  s.height = `${p.dh}px`;
 }

@@ -2,7 +2,7 @@
 // Export: draw the design on a <canvas> (PNG/JPG/PDF image) or print the page (vector PDF).
 import { getElements, getPage } from './state.js';
 import { getNode, imageOf, toTransform } from './render.js';
-import { baselineY, coverRect, lineX, shapePaint, splitLines } from './paint.js';
+import { baselineY, lineX, placeImage, shapePaint, splitLines } from './paint.js';
 import { scalePath, shapeDef } from './shapes.js';
 import { buildPdf } from './pdf.js';
 import { safeLink } from './doc.js';
@@ -53,7 +53,7 @@ export async function renderDesign(page, scale = 1) {
       const img = imageOf(node);
       await img?.decode().catch(() => {});
       if (img?.naturalWidth) {
-        const c = coverRect(img.naturalWidth, img.naturalHeight, el.w, el.h);
+        const c = placeImage(img.naturalWidth, img.naturalHeight, el.w, el.h, el.crop);
         ctx.beginPath();
         ctx.roundRect(0, 0, el.w, el.h, Math.min(el.radius ?? 0, el.w / 2, el.h / 2));
         ctx.clip();

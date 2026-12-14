@@ -416,6 +416,12 @@ body.is-exporting, body.is-exporting * { cursor: progress !important; }
   cursor: pointer;
 }
 .btn-chip:hover { background: #e4dfff; }
+.btn-chip.is-primary { background: var(--accent); color: #fff; }
+.btn-chip.is-primary:hover { filter: brightness(1.08); }
+/* Crop mode: only its own controls in the bar */
+.props-crop { display: none; }
+body[data-cropping] .props > :not(.props-crop) { display: none; }
+body[data-cropping] .props-crop { display: flex; }
 .btn-chip svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .props .icon-btn:hover:not(:disabled) { background: var(--hover); }
 .props .icon-btn.danger:not(:disabled) { color: var(--danger); }
@@ -519,6 +525,12 @@ body.is-exporting, body.is-exporting * { cursor: progress !important; }
 .el-image { overflow: hidden; }
 .el-shape svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .el-shape path { stroke-linecap: round; stroke-linejoin: round; }
+/* Whole picture, dimmed, behind the frame while cropping */
+.crop-ghost { position: absolute; left: 0; top: 0; transform-origin: center center; opacity: 0.35; pointer-events: none; }
+.crop-ghost img { display: block; -webkit-user-drag: none; }
+.el.is-cropping { cursor: grab; }
+.el.is-cropping:active { cursor: grabbing; }
+.overlay.is-cropping .handle-rotate, .overlay.is-cropping .lock-badge { display: none; }
 .el-image img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; pointer-events: none; }
 .el-text { white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.2; }
 

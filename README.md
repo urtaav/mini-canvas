@@ -8,12 +8,12 @@ La idea no es clonar Canva, sino entender **cómo un editor así mueve, redimens
 
 - Lienzo con imágenes, textos y figuras, uno encima de otro.
 - Seleccionar (clic, Shift+clic, rectángulo de selección), mover, redimensionar con 8 manijas y rotar.
-- Menú de clic derecho: copiar, copiar estilo, pegar, duplicar, eliminar, capas, alinear a la página, bloquear y enlace.
+- Menú de clic derecho: copiar, copiar estilo, pegar, recortar (imágenes), duplicar, eliminar, capas, alinear a la página, bloquear y enlace.
 - Contorno al pasar el mouse para ver cuánto ocupa cada elemento.
 - Capas: traer al frente, enviar atrás, subir, bajar; panel de capas.
 - Texto editable con doble clic; la caja crece con el contenido.
 - Barra de propiedades: fuente (16 incluidas), tamaño, color, negrita, cursiva, alineación, relleno, esquinas, opacidad, color de fondo de la página.
-- Imágenes: voltear horizontal/vertical y redondear esquinas.
+- Imágenes: recortar (marco, mover la foto, zoom), voltear horizontal/vertical y redondear esquinas.
 - Elementos: 18 figuras, 4 líneas y 32 íconos con buscador; color, borde y grosor.
 - Guías magnéticas (snapping) contra bordes y centros.
 - Zoom al cursor y desplazamiento.
@@ -83,6 +83,7 @@ src/
   new-design.js   diálogo "Nuevo diseño"
   context-menu.js menú de clic derecho, copiar estilo y enlaces
   shapes.js       catálogo de figuras, líneas e íconos (puro)
+  crop.js         modo recorte de imágenes
 tests/            pruebas de los módulos puros
 assets/           imágenes de muestra y fuentes (woff2 + licencias)
 docs/design.md    diseño, niveles, decisiones y mediciones
@@ -173,11 +174,17 @@ Un elemento `shape` guarda solo la clave del catálogo (`shape: 'heart'`); el tr
 
 El trazo se estira a la caja en números (`scalePath`), no con una transformación, para que el grosor del borde sea igual en ambos ejes y siga el zoom de la página. Pantalla (SVG) y export (canvas) usan el mismo path y la misma regla de pintura (`shapePaint` en `paint.js`).
 
-### 12. Exportar
+### 12. Recortar
+
+Una imagen guarda su recorte como `crop = { cx, cy, zoom }`: qué punto de la foto queda en el centro del marco y cuánto zoom tiene sobre "cubrir". Al ser fracciones, el recorte sobrevive a cualquier cambio de tamaño. `placeImage` (`paint.js`) calcula dónde va la foto y la acota para que el marco nunca muestre un borde vacío; pantalla y export usan esos mismos números.
+
+En modo recorte (`crop.js`) arrastrar mueve la foto y las manijas mueven el marco con la foto quieta, también con la imagen rotada o volteada. Como un arrastre normal, mientras dura solo cambia el DOM; al aplicar queda un solo paso de deshacer.
+
+### 13. Exportar
 
 `export.js` vuelve a dibujar el diseño en un `<canvas>` leyendo el DOM: posiciones, estilos e incluso los saltos de línea reales del texto (con `Range.getClientRects`). De ahí salen PNG y JPG. El PDF imagen mete ese JPG en un PDF escrito a mano (`pdf.js`, sin librerías). "PDF para imprimir" usa `window.print()` con una hoja `@page` del tamaño del diseño, así el texto queda seleccionable y los enlaces funcionan: justo antes de imprimir se pone una capa de `<a>` sobre los elementos con enlace (solo `http`/`https`, validado con `safeLink`).
 
-### 13. Fuentes
+### 14. Fuentes
 
 Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licencia OFL/Apache, solo caracteres latinos). No se pide nada a servidores externos. Antes de medir la altura de un texto se espera a que su fuente cargue (`ensureFont`); si no, se mediría con la fuente de respaldo.
 
@@ -196,6 +203,7 @@ Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licenci
 | Negrita / cursiva | Ctrl+B / Ctrl+I |
 | Copiar estilo | Ctrl+Alt+C (luego clic en otro elemento; Esc cancela) |
 | Enlace | Ctrl+K |
+| Recortar imagen | Doble clic en la imagen (Enter aplica, Esc cancela) |
 | Menú contextual | Clic derecho |
 | Zoom | Ctrl+rueda, Ctrl+= / Ctrl+- |
 | Ajustar a la pantalla | Ctrl+0 |
@@ -205,7 +213,7 @@ Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licenci
 ## Limitaciones conocidas
 
 - Una página por diseño y un diseño guardado a la vez.
-- Sin agrupar permanente, recortar imágenes ni filtros (recortar está planeado).
+- Sin agrupar permanente ni filtros.
 - Los enlaces solo funcionan en "PDF para imprimir".
 - Las cursivas de las fuentes incluidas las sintetiza el navegador.
 - Probado en Chrome/Edge. Otros navegadores no se han probado.

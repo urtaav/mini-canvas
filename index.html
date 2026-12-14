@@ -31,6 +31,7 @@
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
       <symbol id="i-flip-h" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M8 7 3 12l5 5V7ZM16 7l5 5-5 5V7Z"/></symbol>
       <symbol id="i-flip-v" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 8l5-5 5 5H7ZM7 16l5 5 5-5H7Z"/></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
       <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></symbol>
       <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
@@ -221,8 +222,18 @@
       </div>
 
       <div class="props-group" data-for="image">
+        <button type="button" class="btn-chip" id="p-crop" title="Recortar (doble clic en la imagen)"><svg><use href="#i-crop"/></svg>Recortar</button>
         <button type="button" class="icon-btn" id="p-flip-h" aria-label="Voltear horizontal" title="Voltear horizontal"><svg><use href="#i-flip-h"/></svg></button>
         <button type="button" class="icon-btn" id="p-flip-v" aria-label="Voltear vertical" title="Voltear vertical"><svg><use href="#i-flip-v"/></svg></button>
+      </div>
+
+      <div class="props-group props-crop">
+        <label class="mini-range" title="Zoom de la imagen dentro del marco">
+          Zoom
+          <input type="range" id="p-crop-zoom" min="100" max="500" step="1" aria-label="Zoom del recorte">
+        </label>
+        <button type="button" class="btn-chip" id="p-crop-reset">Restablecer</button>
+        <button type="button" class="btn-chip is-primary" id="p-crop-done">Listo</button>
       </div>
 
       <div class="props-group" data-for="rect image">

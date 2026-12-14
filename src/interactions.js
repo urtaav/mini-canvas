@@ -240,7 +240,7 @@ function shiftAABB(a, dx, dy) {
  * @param {PointerEvent} e
  * @param {PageOrigin} o
  */
-function toPage(e, o) {
+export function toPage(e, o) {
   return { x: (e.clientX - o.left) / o.scale, y: (e.clientY - o.top) / o.scale };
 }
 
@@ -252,7 +252,7 @@ function toPage(e, o) {
  * @param {Element} target
  * @param {{ onEvent?: (ev: PointerEvent) => void, frame?: (ev: PointerEvent) => void, end: () => void }} h
  */
-function gesture(e, target, { onEvent, frame, end }) {
+export function gesture(e, target, { onEvent, frame, end }) {
   target.setPointerCapture(e.pointerId);
   /** @type {PointerEvent | null} */
   let last = null;
