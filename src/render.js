@@ -1,6 +1,8 @@
 // @ts-check
 import { getById, getElements, subscribe } from './state.js';
 import { FONTS } from './fonts.js';
+import { scalePath, shapeDef } from './shapes.js';
+import { shapePaint } from './paint.js';
 
 /** @typedef {import('./state.js').El} El */
 
@@ -117,6 +119,12 @@ function createNode(el) {
   /** @type {HTMLElement} */
   let node;
   node = document.createElement('div');
+  if (el.type === 'shape') {
+    // Overflow visible so an outline isn't cut at the box edge
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.append(document.createElementNS(SVG_NS, 'path'));
+    node.append(svg);
+  }
   if (el.type === 'image') {
     // Box + picture: corners clip on the box, flipping happens on the picture,
     // so the selection handles and every gesture keep working on the box
@@ -183,9 +191,37 @@ export function applyEl(node, el) {
     node.style.fontFamily = FONTS[el.font ?? 'sans'] ?? FONTS.sans;
     node.style.textAlign = el.align ?? 'left';
     node.style.color = el.color ?? '#000';
+  } else if (el.type === 'shape') {
+    paintShape(node, el);
   } else if (el.type === 'rect') {
     node.style.background = el.fill ?? '#ccc';
     node.style.borderRadius = `${el.radius ?? 0}px`;
   }
   node.style.opacity = el.opacity === undefined || el.opacity === 1 ? '' : String(el.opacity);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * @param {HTMLElement} node
+ * @param {El} el
+ */
+function paintShape(node, el) {
+  const def = shapeDef(el.shape ?? '');
+  const svg = node.firstElementChild;
+  const path = svg?.firstElementChild;
+  if (!def || !svg || !path) return;
+  // Rebuild the path only when the shape or its size changes, not on a move
+  const key = `${el.shape}|${el.w}|${el.h}`;
+  if (node.dataset.shape !== key) {
+    node.dataset.shape = key;
+    svg.setAttribute('viewBox', `0 0 ${el.w} ${el.h}`);
+    path.setAttribute('d', scalePath(def.d, el.w / def.vb, el.h / def.vb));
+    path.setAttribute('fill-rule', def.rule ?? 'nonzero');
+  }
+  const p = shapePaint(def, el);
+  path.setAttribute('fill', p.fill ?? 'none');
+  path.setAttribute('stroke', p.stroke ?? 'none');
+  path.setAttribute('stroke-width', String(p.width));
+  path.setAttribute('stroke-dasharray', p.dash ? p.dash.join(' ') : 'none');
 }

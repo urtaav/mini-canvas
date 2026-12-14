@@ -6,6 +6,7 @@ import { fitTextHeight } from './text-edit.js';
 import { canRedo, canUndo, redo, subscribeHistory, transaction, undo } from './history.js';
 import { endNudge, nudgeBy } from './interactions.js';
 import { arrowDelta } from './geometry.js';
+import { SHAPES, findShapes } from './shapes.js';
 
 /**
  * @typedef {import('./state.js').El} El
@@ -135,7 +136,7 @@ async function addImage(src, asset) {
 
 function setupShapes() {
   const colors = $('#colors');
-  const shapes = $('.shapes');
+  const shapes = $('[data-panel="shapes"]');
   for (const c of COLORS) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -158,6 +159,66 @@ function setupShapes() {
       addCentered({ type: 'rect', w: size, h: size, fill: shapeColor, radius });
     });
   }
+  setupElements();
+}
+
+/** Default thickness in page px: lines read well at 6, icons at ~1/16 of their size */
+const ICON_SIZE = 200;
+const STROKE = { line: 6, icon: 12 };
+
+/** Catalog buttons (figuras, líneas, íconos) + search box */
+function setupElements() {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  for (const [key, s] of Object.entries(SHAPES)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.catalog = key;
+    b.title = s.name;
+    b.setAttribute('aria-label', s.name);
+    // Preview drawn from the same path the element will use
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${s.vb} ${s.vb}`);
+    svg.setAttribute('aria-hidden', 'true');
+    if (s.group === 'line') svg.setAttribute('preserveAspectRatio', 'none');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', s.d);
+    if (s.rule) path.setAttribute('fill-rule', s.rule);
+    path.setAttribute('class', s.mode === 'fill' ? 'pv-fill' : 'pv-stroke');
+    if (s.dash) path.setAttribute('stroke-dasharray', '6 4');
+    svg.append(path);
+    b.append(svg);
+    b.addEventListener('click', () => {
+      const size = s.group === 'icon' ? ICON_SIZE : 300;
+      addCentered({
+        type: 'shape', shape: key, fill: shapeColor, w: s.w ?? size, h: s.h ?? size,
+        ...(s.mode === 'stroke' ? { strokeWidth: STROKE[/** @type {'line' | 'icon'} */ (s.group)] } : {}),
+      });
+    });
+    $(`#shapes-${s.group}`).append(b);
+  }
+
+  const search = /** @type {HTMLInputElement} */ ($('#el-search'));
+  const empty = $('#el-empty');
+  const norm = (/** @type {string} */ t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  search.addEventListener('input', () => {
+    const q = search.value.trim();
+    const hits = new Set(findShapes(q).map((s) => s.key));
+    for (const group of ['shape', 'line', 'icon']) {
+      const grid = $(`#shapes-${group}`);
+      let shown = 0;
+      for (const b of /** @type {HTMLCollectionOf<HTMLElement>} */ (grid.children)) {
+        // The three rect presets aren't in the catalog: they search by their own words
+        const ok = b.dataset.catalog ? hits.has(b.dataset.catalog) : !q || norm(b.dataset.search ?? '').includes(norm(q));
+        b.hidden = !ok;
+        if (ok) shown++;
+      }
+      grid.hidden = shown === 0;
+      $(`[data-group-title="${group}"]`).hidden = shown === 0;
+    }
+    const none = [...document.querySelectorAll('[data-shape], [data-catalog]')].every((b) => /** @type {HTMLElement} */ (b).hidden);
+    empty.hidden = !none;
+    empty.textContent = none ? `Nada coincide con "${q}". Prueba con otra palabra.` : '';
+  });
 }
 
 /**
@@ -266,13 +327,24 @@ function setupLayers() {
       else if (el.type === 'rect') {
         thumb.style.background = el.fill ?? '#ccc';
         thumb.style.borderRadius = el.radius ? '50%' : '6px';
+      } else if (el.type === 'shape') {
+        const def = SHAPES[el.shape ?? ''];
+        if (def) {
+          thumb.innerHTML = `<svg viewBox="0 0 ${def.vb} ${def.vb}" aria-hidden="true"><path class="${def.mode === 'fill' ? 'pv-fill' : 'pv-stroke'}"></path></svg>`;
+          const p = /** @type {SVGPathElement} */ (thumb.querySelector('path'));
+          p.setAttribute('d', def.d);
+          thumb.style.setProperty('--shape-color', el.fill ?? '#6b4eff');
+        }
       } else {
         thumb.textContent = 'T';
         thumb.style.color = el.color ?? '#000';
       }
       const name = document.createElement('span');
       name.className = 'layer-name';
-      name.textContent = el.type === 'text' ? el.text ?? 'Texto' : el.type === 'image' ? 'Imagen' : 'Forma';
+      name.textContent = el.type === 'text' ? el.text ?? 'Texto'
+        : el.type === 'image' ? 'Imagen'
+        : el.type === 'shape' ? SHAPES[el.shape ?? '']?.name ?? 'Forma'
+        : 'Forma';
       b.append(thumb, name);
       if (el.locked) {
         const lock = document.createElement('span');

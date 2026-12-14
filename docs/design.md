@@ -58,7 +58,7 @@ Varias páginas, cambiar el tamaño a mitad de edición, colaboración, backend,
 | 15 | Pulido: manijas en elementos chicos, color mezclado, flechas con capa única, soltar 2000 más rápido | hecho |
 | 16 | Contorno al pasar el mouse, hoja blanca, plantillas de tamaño (Nuevo diseño), 16 fuentes propias | hecho |
 | 17 | Lienzo limpio, color de fondo, menú de clic derecho, bloquear, copiar estilo, alinear, enlace, voltear y esquinas en imágenes | hecho |
-| 18 | Figuras y elementos (tipo `shape` con trazo SVG, íconos) | pendiente |
+| 18 | Figuras y elementos: 18 figuras, 4 líneas, 32 íconos, buscador, borde y grosor | hecho |
 | 19 | Recortar imagen | pendiente |
 
 ## Checklist por nivel
@@ -301,6 +301,25 @@ Decisiones del nivel 17:
 - Enlace: `safeLink` acepta solo http/https y se vuelve a validar al imprimir: un diseño pegado podría traer `javascript:`. Los links se crean como capa de `<a>` solo durante la impresión (`beforeprint`).
 - Fuera de alcance: Comentar (sin colaboración no aporta), pegar en la posición del cursor, distribuir espacio entre elementos, indicador visual de enlace (solo tooltip).
 
+**18. Figuras y elementos**
+- [ ] Panel "Elementos": Figuras, Líneas e Íconos con vista previa en el color elegido
+- [ ] Buscador sin acentos ni mayúsculas ("corazon", "FLECHA"); aviso si no hay resultados
+- [ ] Figura rellena: color + borde (color y grosor); línea o ícono: color + grosor
+- [ ] Redimensionar: la figura se estira, el grosor del trazo no cambia; escalar en grupo sí lo escala
+- [ ] Con zoom el trazo escala con la página (no queda fijo en pantalla)
+- [ ] Copiar estilo, copiar/pegar, capas y guardado funcionan con figuras
+- [ ] Export igual a la pantalla
+
+Decisiones del nivel 18:
+- Nuevo tipo `shape` que guarda solo la clave del catálogo (`shape: 'heart'`); el trazo vive en `shapes.js`. Un diseño guardado o pegado no puede meter su propio SVG: claves desconocidas se descartan al cargar (`Object.hasOwn`, así `constructor` tampoco pasa).
+- Trazos en píxeles de página: `scalePath` estira los números del path a la caja (H/V un eje, radios de arco por eje). Se probó `vector-effect: non-scaling-stroke` y se descartó: ignora también el zoom de la página, así que en pantalla no coincidía con el export.
+- `shapePaint` (paint.js) decide relleno/trazo/punteado para el SVG y para el canvas: una sola regla, dos dibujos.
+- Líneas e íconos usan `fill` como su color (un solo selector de color para todo); las figuras rellenas suman `stroke` + `strokeWidth` como borde.
+- La barra elige controles por etiquetas (`solid-shape`, `line-shape`), no solo por tipo.
+- Polígonos y estrellas se generan (`polygonPath`, `starPath`) y se ajustan a la caja completa, como en Canva.
+- Arreglo de paso: escalar un grupo ahora también escala las esquinas de las imágenes.
+- Fuera de alcance: líneas con extremos arrastrables (las puntas de flecha se deforman si la caja cambia mucho de proporción), editar nodos del trazo, íconos rellenos.
+
 ## Mediciones
 Nivel 2 — arrastre automatizado de 60 movimientos (Edge headless, sin throttling):
 
@@ -363,3 +382,5 @@ Estrés final (`stress-nivel15`): como el diseño ahora persiste, el escenario "
 Nivel 16 — export con Bebas Neue + Pacifico vs DOM: 0.34% de píxeles distintos. Historia 1080×1920: PNG 2× = 2160×3840; hoja de impresión MediaBox 810×1440 pt.
 
 Nivel 17 — pantalla vs export con imagen volteada, esquinas al 25% y fondo de color: 0.60% de píxeles distintos.
+
+Nivel 18 — pantalla vs export con corazón con borde, estrella, anillo (evenodd), flecha, línea punteada e íconos: 0.35% de píxeles distintos. Con zoom 68% → 106% el trazo en pantalla pasa de 5.02 a 7.85 px: 7.4 px de página en ambos casos.

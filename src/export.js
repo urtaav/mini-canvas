@@ -2,7 +2,8 @@
 // Export: draw the design on a <canvas> (PNG/JPG/PDF image) or print the page (vector PDF).
 import { getElements, getPage } from './state.js';
 import { getNode, imageOf, toTransform } from './render.js';
-import { baselineY, coverRect, lineX, splitLines } from './paint.js';
+import { baselineY, coverRect, lineX, shapePaint, splitLines } from './paint.js';
+import { scalePath, shapeDef } from './shapes.js';
 import { buildPdf } from './pdf.js';
 import { safeLink } from './doc.js';
 
@@ -63,10 +64,36 @@ export async function renderDesign(page, scale = 1) {
       }
     } else if (el.type === 'text') {
       drawText(ctx, node, el);
+    } else if (el.type === 'shape') {
+      drawShape(ctx, el);
     }
     ctx.restore();
   }
   return canvas;
+}
+
+/**
+ * Same path as the SVG (stretched to the box in page px), same paint.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {El} el
+ */
+function drawShape(ctx, el) {
+  const def = shapeDef(el.shape ?? '');
+  if (!def) return;
+  const path = new Path2D(scalePath(def.d, el.w / def.vb, el.h / def.vb));
+  const p = shapePaint(def, el);
+  if (p.fill) {
+    ctx.fillStyle = p.fill;
+    ctx.fill(path, def.rule ?? 'nonzero');
+  }
+  if (p.stroke && p.width > 0) {
+    ctx.strokeStyle = p.stroke;
+    ctx.lineWidth = p.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash(p.dash ?? []);
+    ctx.stroke(path);
+  }
 }
 
 /**

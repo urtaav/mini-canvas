@@ -5,6 +5,7 @@ import { begin, end, transaction } from './history.js';
 import { fitTextHeight } from './text-edit.js';
 import { commonValue, nextFontSize } from './props.js';
 import { FONT_GROUPS, ensureFont } from './fonts.js';
+import { shapeDef } from './shapes.js';
 
 /**
  * Floating properties bar (Canva-style): shows the controls that fit the
@@ -25,6 +26,16 @@ function liveEnd() {
   if (!liveOpen) return;
   liveOpen = false;
   end();
+}
+
+/**
+ * What a toolbar group can target: the element type, plus for shapes whether
+ * it is filled ("solid-shape": color + outline) or drawn ("line-shape": thickness).
+ * @param {El} el
+ */
+function tagsOf(el) {
+  if (el.type !== 'shape') return [el.type];
+  return ['shape', shapeDef(el.shape ?? '')?.mode === 'stroke' ? 'line-shape' : 'solid-shape'];
 }
 
 /** @returns {El[]} */
@@ -62,6 +73,9 @@ export function mountProperties() {
   const opacity = /** @type {HTMLInputElement} */ ($('p-opacity'));
   const opacityOut = /** @type {HTMLOutputElement} */ ($('p-opacity-out'));
   const bg = /** @type {HTMLInputElement} */ ($('p-bg'));
+  const stroke = /** @type {HTMLInputElement} */ ($('p-stroke'));
+  const strokeW = /** @type {HTMLInputElement} */ ($('p-stroke-w'));
+  const lineW = /** @type {HTMLInputElement} */ ($('p-line-w'));
 
   /**
    * @param {HTMLInputElement} input
@@ -82,7 +96,8 @@ export function mountProperties() {
       if (key === 'page') return els.length === 0;
       if (key === 'locked') return locked;
       if (!els.length || locked) return false;
-      return key === 'any' || els.every((e) => key.split(' ').includes(e.type));
+      const keys = key.split(' ');
+      return key === 'any' || els.every((e) => tagsOf(e).some((t) => keys.includes(t)));
     };
     bar.hidden = false;
     for (const g of groups) g.hidden = !fits(/** @type {string} */ (g.dataset.for));
@@ -106,10 +121,17 @@ export function mountProperties() {
       const al = commonValue(els, 'align', 'left');
       for (const b of aligns) b.setAttribute('aria-pressed', String(b.dataset.align === al));
     }
-    if (allOf('rect')) {
+    if (els.every((e) => e.type === 'rect' || e.type === 'shape')) {
       const f = commonValue(els, 'fill', '#cccccc');
       fill.value = f ?? '#cccccc';
       paintSwatch(fill, f === null);
+    }
+    if (allOf('shape')) {
+      const sc = commonValue(els, 'stroke', '#17181c');
+      stroke.value = sc ?? '#17181c';
+      paintSwatch(stroke, sc === null);
+      strokeW.value = String(Math.round(els[0].stroke ? els[0].strokeWidth ?? 0 : 0));
+      lineW.value = String(Math.round(els[0].strokeWidth ?? 6));
     }
     if (els.every((e) => e.type === 'rect' || e.type === 'image')) {
       const r = els[0];
@@ -193,7 +215,7 @@ export function mountProperties() {
   fill.addEventListener('input', () => {
     liveStart();
     paintSwatch(fill);
-    apply(() => ({ fill: fill.value }), { only: 'rect' });
+    apply((el) => (el.type === 'rect' || el.type === 'shape' ? { fill: fill.value } : {}));
   });
   fill.addEventListener('change', liveEnd);
 
@@ -202,6 +224,25 @@ export function mountProperties() {
     // Slider is % of the short side: 50% = circle/pill, whatever the size
     apply((el) => (el.type === 'text' ? {} : { radius: (Number(radius.value) / 100) * Math.min(el.w, el.h) }));
   });
+
+  stroke.addEventListener('input', () => {
+    liveStart();
+    paintSwatch(stroke);
+    // Picking an outline color with no outline yet: give it a visible one
+    apply((el) => ({ stroke: stroke.value, ...(el.stroke ? {} : { strokeWidth: Math.max(el.strokeWidth ?? 0, 4) }) }), { only: 'shape' });
+    if (Number(strokeW.value) === 0) strokeW.value = '4';
+  });
+  stroke.addEventListener('change', liveEnd);
+  strokeW.addEventListener('input', () => {
+    liveStart();
+    apply((el) => ({ strokeWidth: Number(strokeW.value), ...(el.stroke ? {} : { stroke: stroke.value }) }), { only: 'shape' });
+  });
+  strokeW.addEventListener('change', liveEnd);
+  lineW.addEventListener('input', () => {
+    liveStart();
+    apply(() => ({ strokeWidth: Number(lineW.value) }), { only: 'shape' });
+  });
+  lineW.addEventListener('change', liveEnd);
 
   bg.addEventListener('input', () => {
     liveStart();
@@ -223,7 +264,7 @@ export function mountProperties() {
   opacity.addEventListener('change', liveEnd);
 
   // Safety: if a picker closes without "change", don't leave the step open
-  for (const el of [color, fill, radius, opacity, bg]) el.addEventListener('blur', liveEnd);
+  for (const el of [color, fill, radius, opacity, bg, stroke, strokeW, lineW]) el.addEventListener('blur', liveEnd);
 
   window.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || bar.hidden) return;

@@ -306,8 +306,25 @@ body.is-exporting, body.is-exporting * { cursor: progress !important; }
 .thumbs button:hover { border-color: var(--line-strong); box-shadow: 0 2px 8px rgb(23 24 28 / 0.08); }
 .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .shapes button { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+.shapes button[hidden], .shapes[hidden], .panel h3[hidden] { display: none; }
+.shapes button { min-width: 0; }
+.shapes button svg { width: 58%; height: 58%; overflow: visible; }
+.shapes .pv-fill, .layer-thumb .pv-fill { fill: var(--shape-color, var(--accent)); stroke: none; }
+.layer-thumb svg { width: 70%; height: 70%; overflow: visible; }
+.layer-thumb .pv-stroke { fill: none; stroke: var(--shape-color); stroke-width: 2; vector-effect: non-scaling-stroke; }
+/* Outline color: a ring instead of a filled dot, so it reads as "border" */
+.swatch-ring span { background: transparent !important; box-shadow: inset 0 0 0 4px var(--swatch, #000), 0 0 0 1px var(--line-strong) !important; }
+.shapes .pv-stroke { fill: none; stroke: var(--shape-color, var(--accent)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.shapes-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shapes-lines button { aspect-ratio: 2.4; }
+.shapes-lines button svg { width: 70%; height: 30%; }
+.shapes-icons { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.shapes-icons button svg { width: 50%; height: 50%; }
+.el-search { display: block; margin: 4px 0 14px; }
+.el-search input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); color: var(--ink); font: inherit; }
+.el-search input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .shapes button:hover { border-color: var(--line-strong); box-shadow: 0 2px 8px rgb(23 24 28 / 0.06); }
 .sw { width: 54%; height: 54%; background: var(--shape-color, var(--ink)); }
 .sw-rounded { border-radius: 24%; }
@@ -500,6 +517,8 @@ body.is-exporting, body.is-exporting * { cursor: progress !important; }
 .el.is-dragging { will-change: transform; }
 
 .el-image { overflow: hidden; }
+.el-shape svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.el-shape path { stroke-linecap: round; stroke-linejoin: round; }
 .el-image img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; pointer-events: none; }
 .el-text { white-space: pre-wrap; overflow-wrap: break-word; line-height: 1.2; }
 
@@ -750,3 +769,5 @@ body.is-exporting, body.is-exporting * { cursor: progress !important; }
   .print-links { display: block; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

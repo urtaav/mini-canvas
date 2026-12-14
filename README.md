@@ -14,6 +14,7 @@ La idea no es clonar Canva, sino entender **cómo un editor así mueve, redimens
 - Texto editable con doble clic; la caja crece con el contenido.
 - Barra de propiedades: fuente (16 incluidas), tamaño, color, negrita, cursiva, alineación, relleno, esquinas, opacidad, color de fondo de la página.
 - Imágenes: voltear horizontal/vertical y redondear esquinas.
+- Elementos: 18 figuras, 4 líneas y 32 íconos con buscador; color, borde y grosor.
 - Guías magnéticas (snapping) contra bordes y centros.
 - Zoom al cursor y desplazamiento.
 - Deshacer / rehacer.
@@ -81,6 +82,7 @@ src/
   fonts.js        catálogo de fuentes y carga antes de medir
   new-design.js   diálogo "Nuevo diseño"
   context-menu.js menú de clic derecho, copiar estilo y enlaces
+  shapes.js       catálogo de figuras, líneas e íconos (puro)
 tests/            pruebas de los módulos puros
 assets/           imágenes de muestra y fuentes (woff2 + licencias)
 docs/design.md    diseño, niveles, decisiones y mediciones
@@ -95,7 +97,7 @@ Todo el código usa `// @ts-check` con tipos en JSDoc: el editor (VS Code) marca
 `state.js` guarda un arreglo de elementos:
 
 ```js
-{ id, type: 'image' | 'text' | 'rect', x, y, w, h, rotation, ...estilo }
+{ id, type: 'image' | 'text' | 'rect' | 'shape', x, y, w, h, rotation, ...estilo }
 ```
 
 **El orden del arreglo es el orden de capas**: el último se dibuja encima. Por eso "imagen sobre imagen" o "texto sobre texto" no necesita nada especial.
@@ -165,11 +167,17 @@ Se elige al crear un diseño ("Nuevo diseño") y queda fijo durante la edición,
 
 `context-menu.js` arma el menú desde una lista de acciones y reusa las mismas funciones que los atajos de teclado. "Copiar estilo" guarda el estilo del elemento (`pickStyle` en `props.js`) y lo aplica al siguiente elemento que se haga clic. "Alinear" mueve la caja visible del elemento (contando la rotación) a un borde de la página (`alignDelta` en `geometry.js`).
 
-### 11. Exportar
+### 11. Figuras, líneas e íconos
+
+Un elemento `shape` guarda solo la clave del catálogo (`shape: 'heart'`); el trazo SVG sale siempre de `shapes.js`. Así un diseño guardado o pegado no puede inyectar su propio SVG: si la clave no existe, el elemento se descarta al cargar.
+
+El trazo se estira a la caja en números (`scalePath`), no con una transformación, para que el grosor del borde sea igual en ambos ejes y siga el zoom de la página. Pantalla (SVG) y export (canvas) usan el mismo path y la misma regla de pintura (`shapePaint` en `paint.js`).
+
+### 12. Exportar
 
 `export.js` vuelve a dibujar el diseño en un `<canvas>` leyendo el DOM: posiciones, estilos e incluso los saltos de línea reales del texto (con `Range.getClientRects`). De ahí salen PNG y JPG. El PDF imagen mete ese JPG en un PDF escrito a mano (`pdf.js`, sin librerías). "PDF para imprimir" usa `window.print()` con una hoja `@page` del tamaño del diseño, así el texto queda seleccionable y los enlaces funcionan: justo antes de imprimir se pone una capa de `<a>` sobre los elementos con enlace (solo `http`/`https`, validado con `safeLink`).
 
-### 12. Fuentes
+### 13. Fuentes
 
 Las fuentes están dentro del proyecto (`assets/fonts`, Google Fonts con licencia OFL/Apache, solo caracteres latinos). No se pide nada a servidores externos. Antes de medir la altura de un texto se espera a que su fuente cargue (`ensureFont`); si no, se mediría con la fuente de respaldo.
 

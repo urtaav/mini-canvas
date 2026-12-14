@@ -72,3 +72,20 @@ export function lineX(align, boxW, lineW) {
 export function baselineY(i, lineHeight, ascent, descent) {
   return i * lineHeight + (lineHeight - (ascent + descent)) / 2 + ascent;
 }
+
+/**
+ * How a shape is painted, the same for the DOM (SVG) and the canvas export.
+ * Line and icon shapes are strokes in the element's color; filled shapes can
+ * add an outline. Thickness is in page px whatever the size of the box.
+ * @param {{ mode: 'fill' | 'stroke', dash?: boolean }} def
+ * @param {{ fill?: string, stroke?: string, strokeWidth?: number }} el
+ */
+export function shapePaint(def, el) {
+  const color = el.fill ?? '#6b4eff';
+  if (def.mode === 'stroke') {
+    const width = el.strokeWidth ?? 6;
+    return { fill: null, stroke: color, width, dash: def.dash ? [width * 3, width * 2] : null };
+  }
+  const width = el.stroke ? el.strokeWidth ?? 0 : 0;
+  return { fill: color, stroke: width > 0 ? el.stroke ?? null : null, width, dash: null };
+}

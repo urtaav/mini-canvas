@@ -1,5 +1,6 @@
 // @ts-check
 // Saved design format. Pure, no DOM: the PNG/PDF exporters read this same shape.
+import { shapeDef } from './shapes.js';
 
 /**
  * @typedef {import('./state.js').El} El
@@ -95,7 +96,7 @@ export function safeLink(raw) {
   }
 }
 
-const TYPES = new Set(['image', 'text', 'rect']);
+const TYPES = new Set(['image', 'text', 'rect', 'shape']);
 const NUMS = /** @type {const} */ (['x', 'y', 'w', 'h', 'rotation']);
 
 /**
@@ -132,6 +133,8 @@ export function fromDoc(raw) {
 function isValid(v) {
   const el = /** @type {Record<string, unknown> | null} */ (v);
   if (!el || typeof el !== 'object' || typeof el.id !== 'string' || !TYPES.has(/** @type {string} */ (el.type))) return false;
+  // Shapes are a key into our own catalog, never a path from the file
+  if (el.type === 'shape' && !(typeof el.shape === 'string' && shapeDef(el.shape))) return false;
   return NUMS.every((k) => Number.isFinite(el[k]));
 }
 

@@ -208,7 +208,7 @@ export function groupScale(g, handle, pointer, minSize = 10) {
 
 /**
  * Scale one element around (ax, ay). Rotation stays; the center moves.
- * @param {Box & { type?: string, fontSize?: number, radius?: number }} el
+ * @param {Box & { type?: string, fontSize?: number, radius?: number, strokeWidth?: number }} el
  * @param {number} ax
  * @param {number} ay
  * @param {number} s
@@ -222,7 +222,8 @@ export function scaleAbout(el, ax, ay, s) {
   /** @type {ReturnType<typeof scaleAbout>} */
   const patch = { x: cx - w / 2, y: cy - h / 2, w, h };
   if (el.type === 'text' && el.fontSize) patch.fontSize = el.fontSize * s;
-  if (el.type === 'rect' && el.radius) patch.radius = el.radius * s;
+  if ((el.type === 'rect' || el.type === 'image') && el.radius) patch.radius = el.radius * s;
+  if (el.type === 'shape' && el.strokeWidth) patch.strokeWidth = el.strokeWidth * s;
   return patch;
 }
 
@@ -258,14 +259,14 @@ export function sideHandles(w, h, scale) {
 
 /**
  * @typedef {'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'} AlignEdge
- * @typedef {{ left: number, top: number, right: number, bottom: number }} Box
+ * @typedef {{ left: number, top: number, right: number, bottom: number }} Edges
  */
 
 /**
  * "Alinear a la página": how far to move so the VISIBLE box (rotation
  * included) touches that edge of the area. Only one axis moves.
- * @param {Box} box
- * @param {Box} area
+ * @param {Edges} box
+ * @param {Edges} area
  * @param {AlignEdge} edge
  */
 export function alignDelta(box, area, edge) {

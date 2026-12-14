@@ -1,14 +1,15 @@
 // @ts-check
 
 /**
- * @typedef {'image' | 'text' | 'rect'} ElType
+ * @typedef {'image' | 'text' | 'rect' | 'shape'} ElType
  * @typedef {{
  *   id: string, type: ElType,
  *   x: number, y: number, w: number, h: number, rotation: number,
  *   src?: string, text?: string, fontSize?: number, fontWeight?: number,
  *   color?: string, fill?: string, radius?: number, locked?: boolean,
  *   font?: string, italic?: boolean, align?: 'left' | 'center' | 'right', opacity?: number,
- *   asset?: string, flipX?: boolean, flipY?: boolean, link?: string
+ *   asset?: string, flipX?: boolean, flipY?: boolean, link?: string,
+ *   shape?: string, stroke?: string, strokeWidth?: number
  * }} El
  * @typedef {'add' | 'update' | 'remove' | 'order' | 'page'} ChangeKind
  * @typedef {(id: string, kind: ChangeKind) => void} Listener

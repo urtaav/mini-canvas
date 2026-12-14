@@ -114,7 +114,7 @@
   <nav class="rail" aria-label="Paneles">
     <button type="button" class="rail-btn" data-tab="text" aria-pressed="true"><svg><use href="#i-text"/></svg>Texto</button>
     <button type="button" class="rail-btn" data-tab="images" aria-pressed="false"><svg><use href="#i-image"/></svg>Imágenes</button>
-    <button type="button" class="rail-btn" data-tab="shapes" aria-pressed="false"><svg><use href="#i-shapes"/></svg>Formas</button>
+    <button type="button" class="rail-btn" data-tab="shapes" aria-pressed="false"><svg><use href="#i-shapes"/></svg>Elementos</button>
     <button type="button" class="rail-btn" data-tab="layers" aria-pressed="false"><svg><use href="#i-layers"/></svg>Capas</button>
   </nav>
 
@@ -143,13 +143,23 @@
     </section>
 
     <section data-panel="shapes" hidden>
-      <h2>Formas</h2>
-      <div class="shapes">
-        <button type="button" data-shape="square" aria-label="Cuadrado"><span class="sw sw-square"></span></button>
-        <button type="button" data-shape="rounded" aria-label="Cuadrado redondeado"><span class="sw sw-rounded"></span></button>
-        <button type="button" data-shape="circle" aria-label="Círculo"><span class="sw sw-circle"></span></button>
+      <h2>Elementos</h2>
+      <label class="el-search">
+        <span class="visually-hidden">Buscar elementos</span>
+        <input type="search" id="el-search" placeholder="Buscar: estrella, flecha, corazón…" autocomplete="off">
+      </label>
+      <h3 data-group-title="shape">Figuras</h3>
+      <div class="shapes" id="shapes-shape">
+        <button type="button" data-shape="square" data-search="cuadrado rectangulo" aria-label="Cuadrado" title="Cuadrado"><span class="sw sw-square"></span></button>
+        <button type="button" data-shape="rounded" data-search="cuadrado redondeado" aria-label="Cuadrado redondeado" title="Cuadrado redondeado"><span class="sw sw-rounded"></span></button>
+        <button type="button" data-shape="circle" data-search="circulo redondo" aria-label="Círculo" title="Círculo"><span class="sw sw-circle"></span></button>
       </div>
-      <h3>Color de la próxima forma</h3>
+      <h3 data-group-title="line">Líneas</h3>
+      <div class="shapes shapes-lines" id="shapes-line"></div>
+      <h3 data-group-title="icon">Íconos</h3>
+      <div class="shapes shapes-icons" id="shapes-icon"></div>
+      <p class="hint" id="el-empty" hidden></p>
+      <h3>Color del próximo elemento</h3>
       <div class="colors" id="colors"></div>
     </section>
 
@@ -191,8 +201,23 @@
         <button type="button" class="btn-chip" id="p-unlock"><svg><use href="#i-unlock"/></svg>Desbloquear</button>
       </div>
 
-      <div class="props-group" data-for="rect">
-        <label class="swatch" title="Color de relleno"><input type="color" id="p-fill" aria-label="Color de relleno"><span></span></label>
+      <div class="props-group" data-for="rect shape">
+        <label class="swatch" title="Color"><input type="color" id="p-fill" aria-label="Color"><span></span></label>
+      </div>
+
+      <div class="props-group" data-for="solid-shape">
+        <label class="swatch swatch-ring" title="Color del borde"><input type="color" id="p-stroke" aria-label="Color del borde"><span></span></label>
+        <label class="mini-range" title="Grosor del borde">
+          Borde
+          <input type="range" id="p-stroke-w" min="0" max="40" step="1" aria-label="Grosor del borde">
+        </label>
+      </div>
+
+      <div class="props-group" data-for="line-shape">
+        <label class="mini-range" title="Grosor de la línea">
+          Grosor
+          <input type="range" id="p-line-w" min="1" max="40" step="1" aria-label="Grosor de la línea">
+        </label>
       </div>
 
       <div class="props-group" data-for="image">

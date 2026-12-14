@@ -44,7 +44,11 @@ export function pickStyle(el) {
   const s = { type: el.type, opacity: el.opacity ?? 1 };
   if (el.type === 'text') for (const k of TEXT_STYLE) if (el[k] !== undefined) s[k] = el[k];
   if (el.type === 'rect' || el.type === 'image') s.radiusShare = (el.radius ?? 0) / Math.min(el.w ?? 1, el.h ?? 1);
-  if (el.type === 'rect' && el.fill) s.fill = el.fill;
+  if ((el.type === 'rect' || el.type === 'shape') && el.fill) s.fill = el.fill;
+  if (el.type === 'shape') {
+    if (el.stroke) s.stroke = el.stroke;
+    if (el.strokeWidth !== undefined) s.strokeWidth = el.strokeWidth;
+  }
   return s;
 }
 
@@ -61,6 +65,10 @@ export function styleFor(style, el) {
   if ((el.type === 'rect' || el.type === 'image') && style.radiusShare !== undefined) {
     patch.radius = style.radiusShare * Math.min(el.w ?? 0, el.h ?? 0);
   }
-  if (el.type === 'rect' && style.fill) patch.fill = style.fill;
+  if ((el.type === 'rect' || el.type === 'shape') && style.fill) patch.fill = style.fill;
+  if (el.type === 'shape') {
+    if (style.stroke) patch.stroke = style.stroke;
+    if (style.strokeWidth !== undefined) patch.strokeWidth = style.strokeWidth;
+  }
   return patch;
 }
